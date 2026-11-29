@@ -1,2 +1,8 @@
+from interview_prep_agent.models import Question
+
+
 def main() -> None:
-    print("Hello from interview-prep-agent!")
+
+    q1 = Question(topic="RAG", text="What is RAG?", difficulty=3)
+
+    print(f"Question: {q1}")
