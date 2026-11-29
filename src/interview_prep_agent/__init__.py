@@ -1,8 +1,5 @@
-from interview_prep_agent.models import Question
+from interview_prep_agent.config import settings
 
 
 def main() -> None:
-
-    q1 = Question(topic="RAG", text="What is RAG?", difficulty=3)
-
-    print(f"Question: {q1}")
+    print(f"Settings: {settings.model}")
