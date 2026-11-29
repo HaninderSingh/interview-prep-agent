@@ -4,5 +4,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
 
-    openai_api_key: str
-    model: str = "gpt-4o-mini"
+    anthropic_api_key: str
+    model: str = "claude-haiku-4-5"
+
+
+settings = Settings()
