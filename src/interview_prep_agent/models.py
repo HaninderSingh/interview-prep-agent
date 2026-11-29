@@ -10,7 +10,13 @@ class Question(BaseModel):
         return self.difficulty >= 4
 
 
+class Evaluation(BaseModel):
+    score: int = Field(ge=1, le=10)
+    feedback: str
+    missed_points: list[str]
+
+
 class Answer(BaseModel):
     question: Question
     answer_text: str
-    score: int | None = None
+    evaluation: Evaluation | None = None

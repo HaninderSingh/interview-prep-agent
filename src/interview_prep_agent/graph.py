@@ -12,6 +12,7 @@ def make_initial_state(session_id: str) -> InterviewState:
         topics=[],
         current_topic="",
         current_question=None,
+        current_answer_text="",
         answers=[],
         current_index=0,
         current_difficulty=3,

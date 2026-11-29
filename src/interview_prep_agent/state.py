@@ -10,6 +10,7 @@ class InterviewState(TypedDict):
     topics: list[str]
     current_topic: str
     current_question: Question | None
+    current_answer_text: str
     answers: list[Answer]
     current_index: int
     current_difficulty: int
