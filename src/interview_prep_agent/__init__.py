@@ -5,4 +5,5 @@ def main() -> None:
     state = make_initial_state("test-1")
     result = graph.invoke(state)
     print(f"Before: {state['current_index']}")
-    print(f"After: {result['current_index']}")
+    print(f"question: {result['questions'][0].text}")
+    

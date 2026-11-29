@@ -1,5 +1,7 @@
 from typing import Literal, TypedDict
 
+from interview_prep_agent.models import Question
+
 
 class InterviewState(TypedDict):
     session_id: str
@@ -7,7 +9,7 @@ class InterviewState(TypedDict):
     jd_requirements: dict[str, str]
     topics: list[str]
     current_topic: str
-    questions: list[str]
+    questions: list[Question]
     answers: list[str]
     scores: dict[str, list[int]]
     current_index: int

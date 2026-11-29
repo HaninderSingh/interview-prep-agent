@@ -1,5 +1,6 @@
 from langgraph.graph import END, START, StateGraph
 
+from interview_prep_agent.interviewer import ask_question
 from interview_prep_agent.state import InterviewState
 
 
@@ -9,7 +10,7 @@ def make_initial_state(session_id: str) -> InterviewState:
         user_skills=[],
         jd_requirements={},
         topics=[],
-        current_topic="",
+        current_topic="RAG",
         questions=[],
         answers=[],
         scores={},
@@ -23,13 +24,9 @@ def make_initial_state(session_id: str) -> InterviewState:
     )
 
 
-def advance_index(state: InterviewState) -> dict:
-    return {"current_index": state["current_index"] + 1}
-
-
 build_interview_graph = StateGraph(InterviewState)
-build_interview_graph.add_node("advance_index", advance_index)
-build_interview_graph.add_edge(START, "advance_index")
-build_interview_graph.add_edge("advance_index", END)
+build_interview_graph.add_node("ask_question", ask_question)
+build_interview_graph.add_edge(START, "ask_question")
+build_interview_graph.add_edge("ask_question", END)
 
 graph = build_interview_graph.compile()
