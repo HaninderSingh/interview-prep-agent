@@ -6,4 +6,3 @@ def main() -> None:
     result = graph.invoke(state)
     print(f"Before: {state['current_index']}")
     print(f"question: {result['questions'][0].text}")
-    

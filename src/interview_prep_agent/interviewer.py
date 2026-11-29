@@ -1,4 +1,3 @@
-
 from anthropic.types import ToolUseBlock
 
 from interview_prep_agent.config import settings
@@ -13,19 +12,20 @@ def ask_question(state: InterviewState) -> dict:
     response = client.messages.create(
         model=settings.model,
         max_tokens=1024,
-        tools=[{
-            "name": "ask_question",
-            "description": "Ask one interview question",
-            "input_schema": Question.model_json_schema(),
-        }],
+        tools=[
+            {
+                "name": "ask_question",
+                "description": "Ask one interview question",
+                "input_schema": Question.model_json_schema(),
+            }
+        ],
         tool_choice={"type": "tool", "name": "ask_question"},
         messages=[{"role": "user", "content": prompt}],
     )
 
-   
-    block =  response.content[0]
+    block = response.content[0]
     if not isinstance(block, ToolUseBlock):
-        raise ValueError(f"Expected tool_use, got {block.type}")
+        raise TypeError(f"Expected tool_use, got {block.type}")
 
     question = Question.model_validate(block.input)
 
