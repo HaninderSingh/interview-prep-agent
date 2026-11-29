@@ -1,35 +1,41 @@
-from anthropic.types import ToolUseBlock
-
-from interview_prep_agent.config import settings
-from interview_prep_agent.llm import client
+from interview_prep_agent.llm import call_structured
 from interview_prep_agent.models import Question
 from interview_prep_agent.state import InterviewState
 
+SYSTEM_PROMPT = """You are a senior engineer conducting a technical interview
+for an AI/GenAI engineer role.
+
+Difficulty rubric:
+1 = definition level, fresher
+2 = basic mechanics
+3 = tradeoffs between two approaches
+4 = debugging a real failure scenario with specifics
+5 = system design under constraints (scale, latency, cost)
+
+Rules:
+- Ask exactly one question
+"""
+
 
 def ask_question(state: InterviewState) -> dict:
-    prompt = f"Ask one {state['current_difficulty']} interview question about {state['current_topic']}"
+    asked = [a.question.text for a in state["answers"]]
+    asked_text = "\n".join(f"- {q}" for q in asked) if asked else "none yet"
 
-    response = client.messages.create(
-        model=settings.model,
-        max_tokens=1024,
-        tools=[
-            {
-                "name": "ask_question",
-                "description": "Ask one interview question",
-                "input_schema": Question.model_json_schema(),
-            }
-        ],
-        tool_choice={"type": "tool", "name": "ask_question"},
-        messages=[{"role": "user", "content": prompt}],
+    user_message = f"""Topic: {state["current_topic"]}
+Difficulty: {state["current_difficulty"]} out of 5
+Already asked (do not repeat these):
+{asked_text}
+Ask one question now."""
+
+    question = call_structured(
+        response_model=Question,
+        system=SYSTEM_PROMPT,
+        user_message=user_message,
+        tool_name="ask_question",
+        description="Ask one interview question",
     )
 
-    block = response.content[0]
-    if not isinstance(block, ToolUseBlock):
-        raise TypeError(f"Expected tool_use, got {block.type}")
-
-    question = Question.model_validate(block.input)
-
     return {
-        "questions": state["questions"] + [question],
+        "current_question": question,
         "phase": "evaluating",
     }

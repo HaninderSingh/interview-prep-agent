@@ -1,6 +1,6 @@
 from typing import Literal, TypedDict
 
-from interview_prep_agent.models import Question
+from interview_prep_agent.models import Answer, Question
 
 
 class InterviewState(TypedDict):
@@ -9,9 +9,8 @@ class InterviewState(TypedDict):
     jd_requirements: dict[str, str]
     topics: list[str]
     current_topic: str
-    questions: list[Question]
-    answers: list[str]
-    scores: dict[str, list[int]]
+    current_question: Question | None
+    answers: list[Answer]
     current_index: int
     current_difficulty: int
     phase: Literal["asking", "evaluating", "routing", "coaching", "done"]

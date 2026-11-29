@@ -1,22 +1,36 @@
 from anthropic import Anthropic
+from anthropic.types import ToolUseBlock
+from pydantic import BaseModel
 
 from interview_prep_agent.config import settings
-from interview_prep_agent.models import Question
 
 client = Anthropic(api_key=settings.anthropic_api_key)
 
-response = client.messages.create(
-    model=settings.model,
-    max_tokens=1024,
-    tools=[
-        {
-            "name": "ask_question",
-            "description": "Ask one interview question",
-            "input_schema": Question.model_json_schema(),
-        }
-    ],
-    tool_choice={"type": "tool", "name": "ask_question"},
-    messages=[
-        {"role": "user", "content": "Ask one RAG interview question, difficulty 3"}
-    ],
-)
+
+def call_structured[T: BaseModel](
+    response_model: type[T],
+    system: str,
+    user_message: str,
+    tool_name: str,
+    description: str,
+) -> T:
+    response = client.messages.create(
+        model=settings.model,
+        max_tokens=1024,
+        system=system,
+        tools=[
+            {
+                "name": tool_name,
+                "description": description,
+                "input_schema": response_model.model_json_schema(),
+            }
+        ],
+        tool_choice={"type": "tool", "name": tool_name},
+        messages=[{"role": "user", "content": user_message}],
+    )
+
+    block = response.content[0]
+    if not isinstance(block, ToolUseBlock):
+        raise TypeError(f"Expected tool_use, got {block.type}")
+
+    return response_model.model_validate(block.input)
