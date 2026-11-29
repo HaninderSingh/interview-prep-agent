@@ -1,7 +1,5 @@
-from unittest import result
-
 from interview_prep_agent.evaluator import evaluate_answer
-from interview_prep_agent.graph import graph, make_initial_state
+from interview_prep_agent.graph import make_initial_state
 from interview_prep_agent.models import Question
 
 
