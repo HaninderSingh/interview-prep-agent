@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.14.0",
+    "fastembed>=0.9.1",
     "langgraph>=1.2.24",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
@@ -30,3 +31,5 @@ dev = [
 
 [tool.mypy]
 plugins = ["pydantic.mypy"]
+
+exclude = ["^scratch/"]
