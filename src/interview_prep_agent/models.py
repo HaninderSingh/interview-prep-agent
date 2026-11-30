@@ -20,3 +20,8 @@ class Answer(BaseModel):
     question: Question
     answer_text: str
     evaluation: Evaluation | None = None
+
+
+class LearningPlan(BaseModel):
+    topic: str = Field(description="The weak topic this plan is for")
+    action_items: list[str] = Field(description="3-5 concrete action items")

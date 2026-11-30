@@ -1,0 +1,61 @@
+from interview_prep_agent.llm import call_structured
+from interview_prep_agent.models import LearningPlan
+from interview_prep_agent.state import InterviewState
+
+WEAK_THRESHOLD = 6
+
+SYSTEM_PROMPT = """
+You are an expert interview coach specializing in AI/GenAI engineer interviews.
+Analyze the candidate's weak topics, scores, and missed points from their mock interview.
+
+For each weak topic, give 3-5 concrete action items.
+Each item must name a specific concept, technique, or thing to build. No vague advice like "study more" or "practice regularly".
+""".strip()
+
+
+def coach(state: InterviewState) -> dict:
+    by_topic: dict[str, list[int]] = {}
+    for answer in state["answers"]:
+        if answer.evaluation is None:
+            raise ValueError("Answer has no evaluation")
+        by_topic.setdefault(answer.question.topic, []).append(answer.evaluation.score)
+
+    weak_topics: list[str] = [
+        topic
+        for topic, scores in by_topic.items()
+        if scores and (sum(scores) / len(scores)) < WEAK_THRESHOLD
+    ]
+
+    strong_topics: list[str] = [
+        topic
+        for topic, scores in by_topic.items()
+        if scores and (sum(scores) / len(scores)) >= WEAK_THRESHOLD
+    ]
+
+    plan: dict[str, list[str]] = {}
+
+    for topic in weak_topics:
+        topic_missed: list[str] = []
+        for ans in state["answers"]:
+            if ans.question.topic == topic and ans.evaluation is not None:
+                topic_missed.extend(ans.evaluation.missed_points)
+        user_message = f"""Weak Topics: {topic}
+Scores by Topic: {by_topic[topic]}
+Missed Points: {topic_missed}"""
+
+        topic_plan = call_structured(
+            response_model=LearningPlan,
+            system=SYSTEM_PROMPT,
+            user_message=user_message,
+            tool_name="build_learning_plan",
+            description="Build a study plan for one weak topic",
+        )
+
+        plan[topic] = topic_plan.action_items
+
+    return {
+        "strong_topics": strong_topics,
+        "weak_topics": weak_topics,
+        "learning_plan": plan,
+        "phase": "done",
+    }

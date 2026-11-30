@@ -21,6 +21,14 @@ def main() -> None:
         print(f"\nQ{i} (difficulty {answer.question.difficulty})")
         print(f"Score: {answer.evaluation.score}")
 
+    print(f"\nStrong: {result['strong_topics']}")
+    print(f"Weak: {result['weak_topics']}")
+
+    for topic, items in (result["learning_plan"] or {}).items():
+        print(f"\n{topic}:")
+        for item in items:
+            print(f"  - {item}")
+
 
 def read_multiline_answer() -> str:
     print("(type END on its own line when done)")
