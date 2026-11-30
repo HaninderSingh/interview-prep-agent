@@ -12,14 +12,36 @@ Score the answer 1-10 using this rubric:
 
 
 def evaluate_answer(state: InterviewState) -> dict:
+
     question = state["current_question"]
+
     if question is None:
         raise ValueError("No current question to evaluate")
+
+    answer_text = state["current_answer_text"].strip()
+
+    if not answer_text:
+        custom_evaluation = Evaluation(
+            score=1,
+            feedback="No answer provided.",
+            missed_points=["No answer was given, so nothing could be assessed"],
+        )
+        answer = Answer(
+            question=question,
+            answer_text=state["current_answer_text"],
+            evaluation=custom_evaluation,
+        )
+
+        return {
+            "answers": state["answers"] + [answer],
+            "current_question": None,
+            "current_answer_text": "",
+            "phase": "routing",
+        }
 
     user_message = f"""Question: {question.text}
 Topic: {question.topic}
 Difficulty: {question.difficulty} out of 5
-
 Candidate's answer:
 {state["current_answer_text"]}"""
 
