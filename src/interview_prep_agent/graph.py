@@ -6,6 +6,7 @@ from interview_prep_agent.evaluator import evaluate_answer
 from interview_prep_agent.human import collect_answer
 from interview_prep_agent.interviewer import ask_question
 from interview_prep_agent.models import Answer, Evaluation, Question
+from interview_prep_agent.router import route, should_continue
 from interview_prep_agent.state import InterviewState
 
 
@@ -33,11 +34,15 @@ build_interview_graph = StateGraph(InterviewState)
 build_interview_graph.add_node("ask_question", ask_question)
 build_interview_graph.add_node("evaluate_answer", evaluate_answer)
 build_interview_graph.add_node("collect_answer", collect_answer)
+build_interview_graph.add_node("route", route)
 
 build_interview_graph.add_edge(START, "ask_question")
 build_interview_graph.add_edge("ask_question", "collect_answer")
 build_interview_graph.add_edge("collect_answer", "evaluate_answer")
-build_interview_graph.add_edge("evaluate_answer", END)
+build_interview_graph.add_edge("evaluate_answer", "route")
+build_interview_graph.add_conditional_edges(
+    "route", should_continue, {"continue": "ask_question", "done": END}
+)
 
 serde = JsonPlusSerializer(allowed_msgpack_modules=[Question, Answer, Evaluation])
 
