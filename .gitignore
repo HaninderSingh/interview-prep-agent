@@ -12,3 +12,4 @@ scratch/
 
 # Secrets
 .env
+qdrant_data/
