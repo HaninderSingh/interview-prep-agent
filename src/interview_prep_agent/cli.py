@@ -1,20 +1,35 @@
+import argparse
 from pathlib import Path
 
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command
 
 from interview_prep_agent.graph import graph, make_initial_state
-from interview_prep_agent.retriever import ingest, retrieve
+from interview_prep_agent.retriever import ingest
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Run a mock interview from your own notes."
+    )
+    parser.add_argument(
+        "--role", required=True, help="Role or subject, e.g. 'Product Owner'"
+    )
+    parser.add_argument(
+        "--topic",
+        required=True,
+        help="Topic to focus on, e.g. 'hygiene and sanitation'",
+    )
+    parser.add_argument(
+        "--notes", type=Path, help="Notes file to ingest before starting"
+    )
+    args = parser.parse_args()
 
-    print(f"Ingested {ingest(Path('data/rag_notes.md'))} chunks")
-    print(retrieve("what is chunking?"))
-    return
+    if args.notes:
+        print(f"Ingested {ingest(args.notes)} chunks")
 
-    state = make_initial_state("session-1")
-    state["current_topic"] = "RAG"
+    state = make_initial_state("session-1", args.role, args.topic)
+
     config: RunnableConfig = {"configurable": {"thread_id": "session-1"}}
 
     result = graph.invoke(state, config)
@@ -36,9 +51,6 @@ def main() -> None:
         print(f"\n{topic}:")
         for item in items:
             print(f"  - {item}")
-
-    print(f"Ingested {ingest(Path('data/rag_notes.md'))} chunks")
-    print(retrieve("what is chunking?"))
 
 
 def read_multiline_answer() -> str:
