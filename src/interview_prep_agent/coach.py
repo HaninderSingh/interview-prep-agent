@@ -5,11 +5,16 @@ from interview_prep_agent.state import InterviewState
 WEAK_THRESHOLD = 6
 
 SYSTEM_PROMPT = """
-You are an expert interview coach specializing in AI/GenAI engineer interviews.
+You are an expert interview coach.
 Analyze the candidate's weak topics, scores, and missed points from their mock interview.
 
 For each weak topic, give 3-5 concrete action items.
 Each item must name a specific concept, technique, or thing to build. No vague advice like "study more" or "practice regularly".
+
+Tone:
+- Speak directly to the candidate as "you"
+- Be direct and conversational, like a senior colleague, not an HR form
+- No filler or preamble
 """.strip()
 
 
@@ -39,7 +44,8 @@ def coach(state: InterviewState) -> dict:
         for ans in state["answers"]:
             if ans.question.topic == topic and ans.evaluation is not None:
                 topic_missed.extend(ans.evaluation.missed_points)
-        user_message = f"""Weak Topics: {topic}
+        user_message = f"""Role: {state["role"]}
+Weak Topics: {topic}
 Scores by Topic: {by_topic[topic]}
 Missed Points: {topic_missed}"""
 

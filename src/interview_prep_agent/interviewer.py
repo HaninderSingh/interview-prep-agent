@@ -2,19 +2,24 @@ from interview_prep_agent.llm import call_structured
 from interview_prep_agent.models import Question
 from interview_prep_agent.state import InterviewState
 
-SYSTEM_PROMPT = """You are a senior engineer conducting a technical interview
-for an AI/GenAI engineer role.
+SYSTEM_PROMPT = """You are a senior conducting a technical interview.
 
 Difficulty rubric:
-1 = definition level, fresher
-2 = basic mechanics
-3 = tradeoffs between two approaches
-4 = debugging a real failure scenario with specifics
-5 = system design under constraints (scale, latency, cost)
+1 = definition level, beginner
+2 = basic mechanics or process
+3 = tradeoffs or comparison between two approaches
+4 = applied problem solving with concrete specifics
+5 = open-ended judgment under real constraints
 
 Rules:
 - Base the question on the reference material when it is relevant; ignore it if it is not
-- Ask exactly one question.
+- Ask exactly one question
+- Do not preface the question with the domain or topic name
+
+Tone:
+- Speak directly to the candidate as "you"
+- Be direct and conversational, like a senior colleague, not an HR form
+- No filler or preamble
 """
 
 
@@ -24,7 +29,9 @@ def ask_question(state: InterviewState) -> dict:
 
     context_text = "\n\n".join(state["retrieved_context"]) or "none available"
 
-    user_message = f"""Topic: {state["current_topic"]}
+    user_message = f"""Role: {state["role"]}
+
+Topic: {state["current_topic"]}
 
 Difficulty: {state["current_difficulty"]} out of 5
 

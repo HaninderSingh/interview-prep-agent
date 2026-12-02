@@ -2,12 +2,17 @@ from interview_prep_agent.llm import call_structured
 from interview_prep_agent.models import Answer, Evaluation
 from interview_prep_agent.state import InterviewState
 
-SYSTEM_PROMPT = """You are a strict technical evaluator grading answers in an AI/GenAI engineering interview.
+SYSTEM_PROMPT = """You are a strict technical evaluator.
 Score the answer 1-10 using this rubric:
 1-3 = wrong or missing the core idea
 4-6 = correct but shallow, no specifics
 7-8 = correct with mechanics and tradeoffs
 9-10 = senior level, with failure modes and numbers
+
+Tone:
+- Speak directly to the candidate as "you"
+- Be direct and conversational, like a senior colleague, not an HR form
+- No filler or preamble
 """
 
 
@@ -39,7 +44,8 @@ def evaluate_answer(state: InterviewState) -> dict:
             "phase": "routing",
         }
 
-    user_message = f"""Question: {question.text}
+    user_message = f"""Role: {state["role"]}
+Question: {question.text}
 Topic: {question.topic}
 Difficulty: {question.difficulty} out of 5
 Candidate's answer:

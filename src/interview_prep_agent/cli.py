@@ -43,6 +43,7 @@ def main() -> None:
     for i, answer in enumerate(result["answers"], start=1):
         print(f"\nQ{i} (difficulty {answer.question.difficulty})")
         print(f"Score: {answer.evaluation.score}")
+        print(f"Feedback: {answer.evaluation.feedback}")
 
     print(f"\nStrong: {result['strong_topics']}")
     print(f"Weak: {result['weak_topics']}")
