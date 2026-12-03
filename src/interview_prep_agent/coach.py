@@ -1,5 +1,7 @@
+from statistics import median
+
 from interview_prep_agent.llm import call_structured
-from interview_prep_agent.models import LearningPlan
+from interview_prep_agent.models import Answer, LearningPlan
 from interview_prep_agent.state import InterviewState
 
 WEAK_THRESHOLD = 6
@@ -24,23 +26,8 @@ Tone:
 
 
 def coach(state: InterviewState) -> dict:
-    by_topic: dict[str, list[int]] = {}
-    for answer in state["answers"]:
-        if answer.evaluation is None:
-            raise ValueError("Answer has no evaluation")
-        by_topic.setdefault(answer.question.topic, []).append(answer.evaluation.score)
-
-    weak_topics: list[str] = [
-        topic
-        for topic, scores in by_topic.items()
-        if scores and (sum(scores) / len(scores)) < WEAK_THRESHOLD
-    ]
-
-    strong_topics: list[str] = [
-        topic
-        for topic, scores in by_topic.items()
-        if scores and (sum(scores) / len(scores)) >= WEAK_THRESHOLD
-    ]
+    by_topic = group_scores_by_topic(state["answers"])
+    weak_topics, strong_topics = classify_topics(by_topic)
 
     plan: dict[str, list[str]] = {}
 
@@ -70,3 +57,29 @@ Missed Points: {topic_missed}"""
         "learning_plan": plan,
         "phase": "done",
     }
+
+
+def group_scores_by_topic(answers: list[Answer]) -> dict[str, list[int]]:
+    by_topic: dict[str, list[int]] = {}
+    for answer in answers:
+        if answer.evaluation is None:
+            raise ValueError("Answer has no evaluation")
+        by_topic.setdefault(answer.question.topic, []).append(answer.evaluation.score)
+
+    return by_topic
+
+
+def classify_topics(by_topic: dict[str, list[int]]) -> tuple[list[str], list[str]]:
+    weak_topics: list[str] = [
+        topic
+        for topic, scores in by_topic.items()
+        if scores and (median(scores)) < WEAK_THRESHOLD
+    ]
+
+    strong_topics: list[str] = [
+        topic
+        for topic, scores in by_topic.items()
+        if scores and (median(scores)) >= WEAK_THRESHOLD
+    ]
+
+    return weak_topics, strong_topics
