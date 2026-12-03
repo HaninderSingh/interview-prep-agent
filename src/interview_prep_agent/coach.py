@@ -11,6 +11,11 @@ Analyze the candidate's weak topics, scores, and missed points from their mock i
 For each weak topic, give 3-5 concrete action items.
 Each item must name a specific concept, technique, or thing to build. No vague advice like "study more" or "practice regularly".
 
+Rules:
+- Do not invent specific numbers, thresholds, latencies, costs, or benchmarks. If an action item involves defining or measuring a threshold, tell the candidate to derive it from their own system; do not supply a figure.
+- Ground every action item in what this candidate actually missed in their answers. Do not add generic study advice for the topic.
+- Each action item must have a concrete finishable output — a written comparison, a working prototype, a documented decision. Avoid "understand X" or "learn about Y".
+
 Tone:
 - Speak directly to the candidate as "you"
 - Be direct and conversational, like a senior colleague, not an HR form

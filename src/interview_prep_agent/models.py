@@ -13,7 +13,15 @@ class Question(BaseModel):
 class Evaluation(BaseModel):
     score: int = Field(ge=1, le=10)
     feedback: str
-    missed_points: list[str]
+    missed_points: list[str] = Field(
+        description=(
+            "Dimensions of the question the answer did not address. "
+            "Phrase each as the gap itself, never as the correct answer — "
+            "write 'did not address how output is validated before reaching customers', "
+            "not 'should add a validation layer'. "
+            "Never name a technique, tool, or solution."
+        )
+    )
 
 
 class Answer(BaseModel):
@@ -25,3 +33,10 @@ class Answer(BaseModel):
 class LearningPlan(BaseModel):
     topic: str = Field(description="The weak topic this plan is for")
     action_items: list[str] = Field(description="3-5 concrete action items")
+
+
+class JobSpec(BaseModel):
+    role: str = Field(description="The role title, e.g. 'Senior Backend Engineer'")
+    topics: list[str] = Field(
+        min_length=1, description="4-8 technical topics to interview on"
+    )

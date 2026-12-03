@@ -5,6 +5,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command
 
 from interview_prep_agent.graph import graph, make_initial_state
+from interview_prep_agent.jd import extract_job_spec
 from interview_prep_agent.retriever import ingest
 
 
@@ -12,29 +13,48 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Run a mock interview from your own notes."
     )
-    parser.add_argument(
-        "--role", required=True, help="Role or subject, e.g. 'Product Owner'"
-    )
+    parser.add_argument("--role", help="Role or subject, e.g. 'Product Owner'")
     parser.add_argument(
         "--topic",
-        required=True,
         help="Topic to focus on, e.g. 'hygiene and sanitation'",
     )
     parser.add_argument(
         "--notes", type=Path, help="Notes file to ingest before starting"
     )
+
+    parser.add_argument("--jd", type=Path, help="Job description file")
+
     args = parser.parse_args()
 
     if args.notes:
         print(f"Ingested {ingest(args.notes)} chunks")
 
-    state = make_initial_state("session-1", args.role, args.topic)
+    if args.jd:
+        spec = extract_job_spec(args.jd.read_text())
+        role = spec.role
+        topics = spec.topics
+        print(f"Role: {role}")
+        print(f"Topics: {spec.topics}")
+    elif args.role and args.topic:
+        role = args.role
+        topics = [args.topic]
+    else:
+        parser.error("give either --jd, or both --role and --topic")
+
+    state = make_initial_state("session-1", role, topics)
 
     config: RunnableConfig = {"configurable": {"thread_id": "session-1"}}
 
     result = graph.invoke(state, config)
 
     while "__interrupt__" in result:
+        snapshot = graph.get_state(config).values
+
+        print(
+            f"\n[topic {snapshot['topic_index'] + 1}/{len(snapshot['topics'])}] "
+            f"{snapshot['current_topic']} | difficulty {snapshot['current_difficulty']}"
+        )
+
         question = result["__interrupt__"][0].value["question"]
         print(f"\nQ: {question}")
         answer_text = read_multiline_answer()
@@ -48,8 +68,8 @@ def main() -> None:
     print(f"\nStrong: {result['strong_topics']}")
     print(f"Weak: {result['weak_topics']}")
 
-    for topic, items in (result["learning_plan"] or {}).items():
-        print(f"\n{topic}:")
+    for plan_topic, items in (result["learning_plan"] or {}).items():
+        print(f"\n{plan_topic}:")
         for item in items:
             print(f"  - {item}")
 

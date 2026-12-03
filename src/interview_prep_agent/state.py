@@ -6,6 +6,8 @@ from interview_prep_agent.models import Answer, Question
 class InterviewState(TypedDict):
     session_id: str
     current_topic: str
+    topics: list[str]
+    topic_index: int
     current_question: Question | None
     current_answer_text: str
     answers: list[Answer]

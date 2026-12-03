@@ -29,6 +29,7 @@ dev = [
 
 [tool.mypy]
 plugins = ["pydantic.mypy"]
+enable_error_code = ["possibly-undefined"]
 
 exclude = ["^scratch/"]
 

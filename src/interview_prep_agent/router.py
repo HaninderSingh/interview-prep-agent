@@ -1,6 +1,6 @@
 from interview_prep_agent.state import InterviewState
 
-MAX_QUESTIONS = 3
+QUESTIONS_PER_TOPIC = 3
 
 
 def route(state: InterviewState) -> dict:
@@ -16,13 +16,26 @@ def route(state: InterviewState) -> dict:
     else:
         new_difficulty = max(state["current_difficulty"] - 1, 1)
 
-    return {"current_difficulty": new_difficulty, "phase": "asking"}
+    asked_on_topic = len(
+        [a for a in state["answers"] if a.question.topic == state["current_topic"]]
+    )
+
+    new_index = state["topic_index"]
+    new_topic = state["current_topic"]
+
+    if asked_on_topic >= QUESTIONS_PER_TOPIC:
+        new_index = new_index + 1
+        if new_index < len(state["topics"]):
+            new_topic = state["topics"][new_index]
+            new_difficulty = 3
+
+    return {
+        "current_difficulty": new_difficulty,
+        "topic_index": new_index,
+        "current_topic": new_topic,
+        "phase": "asking",
+    }
 
 
 def should_continue(state: InterviewState) -> str:
-    answers = state["answers"]
-    answer_count = len(answers)
-    if answer_count >= MAX_QUESTIONS:
-        return "done"
-    else:
-        return "continue"
+    return "done" if state["topic_index"] >= len(state["topics"]) else "continue"

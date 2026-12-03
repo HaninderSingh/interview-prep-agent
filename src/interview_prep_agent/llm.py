@@ -13,10 +13,11 @@ def call_structured[T: BaseModel](
     user_message: str,
     tool_name: str,
     description: str,
+    max_tokens: int = 2048,
 ) -> T:
     response = client.messages.create(
         model=settings.model,
-        max_tokens=1024,
+        max_tokens=max_tokens,
         system=system,
         tools=[
             {
@@ -29,7 +30,13 @@ def call_structured[T: BaseModel](
         messages=[{"role": "user", "content": user_message}],
     )
 
+    if response.stop_reason == "max_tokens":
+        raise RuntimeError(
+            f"Response truncated at max_tokens={max_tokens} for tool '{tool_name}'. Increase max_tokens."
+        )
+
     block = response.content[0]
+
     if not isinstance(block, ToolUseBlock):
         raise TypeError(f"Expected tool_use, got {block.type}")
 
