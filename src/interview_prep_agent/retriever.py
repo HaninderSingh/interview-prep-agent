@@ -5,7 +5,7 @@ from fastembed import TextEmbedding
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
-from interview_prep_agent.chunking import chunk_text
+from interview_prep_agent.chunking import chunk_markdown
 
 model = TextEmbedding("BAAI/bge-small-en-v1.5")
 client = QdrantClient(path="./qdrant_data")
@@ -17,7 +17,7 @@ VECTOR_SIZE = 384
 def ingest(path: Path) -> int:
     """Read a file, chunk it, embed the chunks, and store them. Returns the chunk count."""
     text = path.read_text()
-    chunks = chunk_text(text)
+    chunks = chunk_markdown(text)
     vectors = list(model.embed(chunks))
 
     if client.collection_exists(COLLECTION):

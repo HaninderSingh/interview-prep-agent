@@ -52,6 +52,8 @@ Ask one question now.
         description="Ask one interview question",
     )
 
+    question.topic = state["current_topic"]
+
     return {
         "current_question": question,
         "phase": "evaluating",

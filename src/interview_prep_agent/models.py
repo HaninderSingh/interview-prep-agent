@@ -22,6 +22,14 @@ class Evaluation(BaseModel):
             "Never name a technique, tool, or solution."
         )
     )
+    missed_from_notes: list[str] = Field(
+        description=(
+            "Specific points stated in the reference material that relate to this "
+            "question and that the candidate's answer did not cover. Quote or name "
+            "the point from the material, not a technique you know of independently. "
+            "Empty list only when the reference material does not address this question."
+        )
+    )
 
 
 class Answer(BaseModel):

@@ -55,6 +55,11 @@ def main() -> None:
             f"{snapshot['current_topic']} | difficulty {snapshot['current_difficulty']}"
         )
 
+        print("\n--- retrieved ---")
+        for chunk in snapshot["retrieved_context"]:
+            print(chunk[:200])
+            print("---")
+
         question = result["__interrupt__"][0].value["question"]
         print(f"\nQ: {question}")
         answer_text = read_multiline_answer()
@@ -64,6 +69,7 @@ def main() -> None:
         print(f"\nQ{i} (difficulty {answer.question.difficulty})")
         print(f"Score: {answer.evaluation.score}")
         print(f"Feedback: {answer.evaluation.feedback}")
+        print(f"Missed from notes: {answer.evaluation.missed_from_notes}")
 
     print(f"\nStrong: {result['strong_topics']}")
     print(f"Weak: {result['weak_topics']}")

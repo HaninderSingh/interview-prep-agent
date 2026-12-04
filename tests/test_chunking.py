@@ -1,4 +1,4 @@
-from interview_prep_agent.chunking import chunk_text
+from interview_prep_agent.chunking import chunk_text, chunk_markdown, split_sections
 
 
 def test_short_text_returns_one_chunk() -> None:
@@ -33,3 +33,37 @@ def test_covers_whole_text() -> None:
 
     assert text.startswith(chunks[0])
     assert text.endswith(chunks[-1])
+
+
+def test_no_headings_yields_one_unlabelled_section() -> None:
+    text = "Just a paragraph.\n\nAnd another one."
+    assert split_sections(text) == [("", "Just a paragraph.\n\nAnd another one.")]
+
+
+def test_text_before_first_heading_gets_empty_breadcrumb() -> None:
+    sections = split_sections("Intro line.\n\n# First\n\nBody.")
+    assert sections[0] == ("", "Intro line.")
+    assert sections[-1] == ("First", "Body.")
+
+
+def test_nested_headings_build_a_breadcrumb() -> None:
+    sections = split_sections("# Parent\n\n## Child\n\nBody.")
+    assert sections[-1] == ("Parent > Child", "Body.")
+
+
+def test_sibling_headings_do_not_nest_when_levels_skip() -> None:
+    text = "# Project\n\n### First\n\nOne.\n\n### Second\n\nTwo."
+    sections = dict(split_sections(text))
+    assert sections["Project > First"] == "One."
+    assert sections["Project > Second"] == "Two."
+
+
+def test_every_chunk_in_a_section_carries_the_breadcrumb() -> None:
+    text = "# Topic\n\n" + "word " * 400
+    chunks = chunk_markdown(text, size=200, overlap=50)
+    assert len(chunks) > 1
+    assert all(c.startswith("Topic\n\n") for c in chunks)
+
+
+def test_chunks_are_not_prefixed_without_headings() -> None:
+    assert chunk_markdown("plain text, no headings") == ["plain text, no headings"]
