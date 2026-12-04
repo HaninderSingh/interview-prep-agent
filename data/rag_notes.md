@@ -62,10 +62,6 @@ RAG connects an LLM with external knowledge sources so it can answer using relev
 
 ### **RAG architecture**
 
-[What is a Vector Database? Essential Guide for GenAI Developers](https://images.openai.com/static-rsc-4/QsI9v0agV3kw3yj4VD6cOLujOjf_o2E76xc0HFHWKi_DdlOMXSpzyWe6FtsVuTXezWWIz9tJZs1MJ_swuUgNRSWi_ZjbbzOkWyUmoe19I4tSAADQZjM6pmA92s_xNwn6pfECQPt4HJ4zHoBpGztakyd5EVNr96h4WeuO6q0FFqQ?purpose=inline)
-
-[psitrontech.com](https://psitrontech.com/blog/vector-store-for-generative-ai?utm_source=chatgpt.com)
-
 | Stage         | What happens                           |
 | ------------- | -------------------------------------- |
 | 1. Ingestion  | Load PDFs, Word documents, databases   |
@@ -124,10 +120,6 @@ Examples of vector databases:
 
 An AI agent is an LLM-powered system that can decide which tools to invoke to complete a task.
 
-[Medium](https://images.openai.com/static-rsc-4/jmUPvI52G8scBM3v_fpgW7eIWosStmjrNH2tJKNdqdC1x7hi5ClbUyt879jvXK6mot95fu0760FRRUItklsHyAAebXEejC06DwJs3MhsCLdGLFFa2rMQbW_Lxp6tyNCp0n51cposjlMnv5dbYLl0MkgflqxMrebXhOb8QtRT6dU?purpose=inline)
-
-[guttikondaparthasai.medium.com](https://guttikondaparthasai.medium.com/understanding-mcp-workflows-with-users-agents-llms-4633427091b6?utm_source=chatgpt.com)
-
 Example:
 
 User: "Show me all overdue work orders."
@@ -170,10 +162,6 @@ Example:
 User: "Show revenue by region for the last quarter."
 
 System workflow:
-
-[Introducing Natural Language to SQL for MySQL HeatWave | mysql](https://images.openai.com/static-rsc-4/Og5aJ9uvEbzA6sgqdR3U7k_8tzIN5wo2QvawZhNCd2fWX5PYWDB7u_Y70KJvTk8NcyV52U9CyiSlCV4QKfVFKybx5AlCV3fYaM-PoDFFhZW_lfALIBJw5lXGyK-vCIskQOwXyL5AowESuCZLGPNaFu9UsJp83B7rIbr2x9AzBDE?purpose=inline)
-
-[blogs.oracle.com](https://blogs.oracle.com/mysql/introducing-natural-language-to-sql-for-mysql-heatwave?utm_source=chatgpt.com)
 
 1. Understand the question.
 2. Retrieve relevant database schema.
@@ -268,10 +256,6 @@ RAGAS helps evaluate RAG systems through metrics such as faithfulness, answer re
 
 # **10. Production-Level GenAI Architecture**
 
-[Designing a Secure, Production-Grade GenAI Reference Architecture | by Uchit | Jan, 2026 | Medium](https://images.openai.com/static-rsc-4/bwhPO2wNOcnbc-fb6YrYaDLUt3z437iTKj88ujrv_RcpibJFiBpmghsQqNE5zs3HvBi0nXN4kJ2DrfkwXFOeUZH81qtLViKPJmd0PIKEgxro2OB_owQnkW5wiqufdS7HbR9fC4t4JwCvHFX6g_jpPfQl3Vd0Kangxa83lmHQqDw?purpose=inline)
-
-[medium.com](https://medium.com/%40uchit86/designing-a-secure-production-grade-genai-reference-architecture-1e72a106e4b0?utm_source=chatgpt.com)
-
 A production application generally includes:
 
 | Layer         | Responsibility                      |
@@ -321,10 +305,6 @@ Remember: Never treat retrieved documents or user input as trusted system instru
 # **12. Your Project – Brightly Work Order AI Copilot**
 
 This is an important project to prepare for implementation-based interview questions.
-
-[Cryotos AI: AI-First CMMS Platform for Maintenance](https://images.openai.com/static-rsc-4/rfz4DB_1a5Oymn_j-MW1GTXqWjzMrzvR9KEvM_zMeJ2ZZ5g-vOtHI_8EAB1Q_59-c_9_RiqbOshBTLTZ-C6IntobJxrEyE7IZo9UyC0ZbJA82-yZHnGWbKP_Jlv2khkA8kHDhxlZ1HT9wGypVzB4bniJaBqWKLZyTFZ-RiopwxI?purpose=inline)
-
-[cryotos.com](https://www.cryotos.com/cryotos-ai?utm_source=chatgpt.com)
 
 **Project objective:** Help technicians understand work orders faster using AI-generated summaries and conversational assistance.
 
