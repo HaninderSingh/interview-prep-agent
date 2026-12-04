@@ -1,4 +1,4 @@
-from interview_prep_agent.chunking import chunk_text, chunk_markdown, split_sections
+from interview_prep_agent.chunking import chunk_markdown, chunk_text, split_sections
 
 
 def test_short_text_returns_one_chunk() -> None:

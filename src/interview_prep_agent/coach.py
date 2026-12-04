@@ -5,6 +5,7 @@ from interview_prep_agent.models import Answer, LearningPlan
 from interview_prep_agent.state import InterviewState
 
 WEAK_THRESHOLD = 6
+FOCUS_TOPIC_LIMIT = 3
 
 SYSTEM_PROMPT = """
 You are an expert interview coach.
@@ -31,15 +32,20 @@ def coach(state: InterviewState) -> dict:
 
     plan: dict[str, list[str]] = {}
 
-    for topic in weak_topics:
+    focus_topics = pick_focus_topics(by_topic, weak_topics)
+    for topic in focus_topics:
         topic_missed: list[str] = []
+        notes_missed: list[str] = []
         for ans in state["answers"]:
             if ans.question.topic == topic and ans.evaluation is not None:
                 topic_missed.extend(ans.evaluation.missed_points)
+                notes_missed.extend(ans.evaluation.missed_from_notes)
+
         user_message = f"""Role: {state["role"]}
 Weak Topics: {topic}
 Scores by Topic: {by_topic[topic]}
-Missed Points: {topic_missed}"""
+Missed Points: {topic_missed}
+Points From Their Notes Not Covered: {notes_missed}"""
 
         topic_plan = call_structured(
             response_model=LearningPlan,
@@ -83,3 +89,12 @@ def classify_topics(by_topic: dict[str, list[int]]) -> tuple[list[str], list[str
     ]
 
     return weak_topics, strong_topics
+
+
+def pick_focus_topics(
+    by_topic: dict[str, list[int]],
+    weak_topics: list[str],
+    limit: int = FOCUS_TOPIC_LIMIT,
+) -> list[str]:
+    topic_medians = {topic: median(by_topic[topic]) for topic in weak_topics}
+    return sorted(weak_topics, key=lambda t: topic_medians[t])[:limit]
