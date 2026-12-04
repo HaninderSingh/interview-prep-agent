@@ -1,4 +1,4 @@
-def chunk_text(text: str, size: int = 500, overlap: int = 100) -> list[str]:
+def chunk_text(text: str, size: int = 350, overlap: int = 70) -> list[str]:
 
     start = 0
     chunk_list: list[str] = []
@@ -59,7 +59,7 @@ def split_sections(text: str) -> list[tuple[str, str]]:
 
             while stack and stack[-1][0] >= level:
                 stack.pop()
-              
+
             stack.append((level, title))
             current_section_title = " > ".join(t for _, t in stack)
             current_section_content = ""
@@ -72,7 +72,7 @@ def split_sections(text: str) -> list[tuple[str, str]]:
     return sections
 
 
-def chunk_markdown(text: str, size: int = 500, overlap: int = 100) -> list[str]:
+def chunk_markdown(text: str, size: int = 350, overlap: int = 70) -> list[str]:
     sections = split_sections(text)
     chunks: list[str] = []
 

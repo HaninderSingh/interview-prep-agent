@@ -14,6 +14,7 @@ class InterviewState(TypedDict):
     current_difficulty: int
     phase: Literal["asking", "evaluating", "routing", "coaching", "done"]
     retrieved_context: list[str]
+    evaluation_context: list[str]
     strong_topics: list[str]
     weak_topics: list[str]
     learning_plan: dict[str, list[str]] | None

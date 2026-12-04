@@ -57,7 +57,7 @@ def evaluate_answer(state: InterviewState) -> dict:
             "phase": "routing",
         }
 
-    context_text = "\n\n".join(state["retrieved_context"]) or "none available"
+    context_text = "\n\n".join(state["evaluation_context"]) or "none available"
 
     user_message = f"""Role: {state["role"]}
 Question: {question.text}
