@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 class Question(BaseModel):
     topic: str
-    text: str
+    text: str = Field(max_length=350)
     difficulty: int = Field(default=1, ge=1, le=5)
 
     def is_hard(self) -> bool:
@@ -23,12 +23,13 @@ class Evaluation(BaseModel):
         )
     )
     missed_from_notes: list[str] = Field(
+        default_factory=list,
         description=(
             "Specific points stated in the reference material that relate to this "
             "question and that the candidate's answer did not cover. Quote or name "
             "the point from the material, not a technique you know of independently. "
             "Empty list only when the reference material does not address this question."
-        )
+        ),
     )
 
 

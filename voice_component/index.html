@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: sans-serif; font-size: 14px; }
+  button { padding: 6px 12px; border: 1px solid #bbb; border-radius: 6px;
+           background: #fff; cursor: pointer; font-size: 14px; }
+  button.on { background: #ffe3e3; border-color: #e03131; }
+  #status { margin-left: 8px; color: #666; }
+</style>
+</head>
+<body>
+<div id="root" style="display:none">
+  <button id="mic" type="button">🎤 Dictate</button><span id="status"></span>
+</div>
+<script>
+// Minimal Streamlit component: browser speech recognition, en-IN. It sends the
+// finished transcript to Python; it never touches the answer box itself.
+const send = (type, extra) =>
+  window.parent.postMessage(
+    Object.assign({ isStreamlitMessage: true, type: type }, extra), "*");
+const setValue = (value) =>
+  send("streamlit:setComponentValue", { value: value, dataType: "json" });
+const setHeight = (h) => send("streamlit:setFrameHeight", { height: h });
+
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const root = document.getElementById("root");
+const mic = document.getElementById("mic");
+const status = document.getElementById("status");
+
+send("streamlit:componentReady", { apiVersion: 1 });
+
+if (!Recognition) {
+  setHeight(0);
+  setValue({ supported: false });
+} else {
+  root.style.display = "block";
+  setHeight(40);
+  setValue({ supported: true });
+
+  let rec = null;
+  let finals = "";
+  let n = 0;
+
+  const stop = () => { if (rec) rec.stop(); };
+
+  mic.addEventListener("click", () => {
+    if (rec) { stop(); return; }
+    finals = "";
+    rec = new Recognition();
+    rec.lang = "en-IN";
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finals += e.results[i][0].transcript + " ";
+      }
+    };
+    rec.onerror = (e) => { status.textContent = "Voice input stopped: " + e.error; };
+    rec.onend = () => {
+      rec = null;
+      mic.classList.remove("on");
+      mic.textContent = "🎤 Dictate";
+      const text = finals.trim();
+      if (text) {
+        n += 1;
+        status.textContent = "";
+        setValue({ supported: true, id: n, text: text });
+      }
+    };
+    try {
+      rec.start();
+      mic.classList.add("on");
+      mic.textContent = "⏹ Stop";
+      status.textContent = "Listening...";
+    } catch (err) {
+      rec = null;
+    }
+  });
+}
+</script>
+</body>
+</html>

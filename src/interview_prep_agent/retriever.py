@@ -1,6 +1,8 @@
+import atexit
 from pathlib import Path
 
 from fastembed import TextEmbedding
+from pypdf import PdfReader
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
@@ -13,13 +15,6 @@ COLLECTION = "notes"
 VECTOR_SIZE = 384
 
 
-def get_client() -> QdrantClient:
-    global _client
-    if _client is None:
-        _client = QdrantClient(path="./qdrant_data")
-    return _client
-
-
 def get_model() -> TextEmbedding:
     global _model
     if _model is None:
@@ -27,9 +22,38 @@ def get_model() -> TextEmbedding:
     return _model
 
 
+def get_client() -> QdrantClient:
+    global _client
+    if _client is None:
+        _client = QdrantClient(path="./qdrant_data")
+        atexit.register(_client.close)
+    return _client
+
+
+MIN_EXTRACTED_CHARS = 20
+
+
+class EmptyExtractionError(ValueError):
+    """A PDF yielded no usable text, so using it would silently give an empty corpus."""
+
+
+def load_text(path: Path) -> str:
+    """Read a notes or job description file. PDFs go through pypdf; the rest as text."""
+    if path.suffix.lower() != ".pdf":
+        return path.read_text()
+
+    text = "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+    if len(text.strip()) < MIN_EXTRACTED_CHARS:
+        raise EmptyExtractionError(
+            f"{path.name} has no extractable text. It may be a scan; "
+            "try a text-based PDF or paste the content into a .md or .txt file."
+        )
+    return text
+
+
 def ingest(path: Path, collection: str = COLLECTION) -> int:
     """Read a file, chunk it, embed the chunks, and store them. Returns the chunk count."""
-    text = path.read_text()
+    text = load_text(path)
     chunks = chunk_markdown(text)
     vectors = list(get_model().embed(chunks))
 

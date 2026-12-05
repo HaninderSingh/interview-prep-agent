@@ -183,6 +183,12 @@ written to fail the day a relevance gate is added.
 
 ## Known limitations
 
+PDF notes work but retrieve worse than markdown. The heading breadcrumb that makes
+a chunk retrievable comes from markdown headings, and a PDF gives flat text with
+none, so chunks fall back to carrying no subject. A job description as a PDF is
+unaffected, since it is read once for its role and topics rather than retrieved
+from.
+
 **Similarity has no floor.** An unrelated query still returns chunks — measured at
 roughly 0.40 for text with nothing to do with the query, against a lead of about
 0.06 for the correct answer. There is no relevance gate yet, so the prompt asks
@@ -224,5 +230,33 @@ Upload your notes, then either a job description or a role and one topic. Long
 answers go in a text area, so nothing is truncated. Each browser session gets its
 own Qdrant collection, so concurrent users do not overwrite each other's notes.
 Interview state is held in memory: restarting the server loses in-flight sessions.
+
+### Voice
+
+Optional. Typing works exactly as before and nothing needs configuring: no API
+key, no new setting, no paid service.
+
+- **Hear the question.** A speaker button next to each question reads it aloud
+  using the browser's built-in `speechSynthesis`. If the browser lacks it, the
+  button is hidden and the question is still on screen.
+- **Dictate an answer.** A Dictate button uses the browser's built-in speech
+  recognition (language `en-IN`). The transcript is appended to the answer box, so
+  you can speak, correct, and speak again.
+
+Dictation works in **Chrome and Edge only**. In Safari and Firefox the control is
+hidden and the app says voice input needs Chrome or Edge.
+
+The transcript is never submitted automatically. It lands in the answer box as
+ordinary editable text, and you press Submit as usual. Browser recognition is less
+accurate than a paid model, especially on technical terms, so reviewing and
+correcting it before it is scored is the point of the design.
+
+**Privacy:** recognition is not local. Chrome and Edge send the audio to their
+vendor's speech service to transcribe it. Nothing is sent to this app's server
+except the resulting text. Do not dictate anything you would not send to that
+service.
+
+The answer box is a plain text area with a Submit button, not a Streamlit form,
+so that dictation can append to text you have already typed.
 
 _Screenshot: TODO_

@@ -12,7 +12,8 @@ from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 from interview_prep_agent.graph import build_interview_graph, make_initial_state, serde
 from interview_prep_agent.jd import extract_job_spec
-from interview_prep_agent.retriever import ingest
+from interview_prep_agent.retriever import EmptyExtractionError, ingest, load_text
+from voice import dictation, speak_button
 
 
 @st.cache_resource
@@ -43,14 +44,19 @@ def config() -> RunnableConfig:
 
 def start(notes: Any, jd: Any, role: str, topic: str) -> None:
     collection = session_collection()
-    path = write_temp(notes.getvalue(), ".md")
+    path = write_temp(notes.getvalue(), Path(notes.name).suffix)
     try:
         ingest(path, collection)
     finally:
         path.unlink(missing_ok=True)
 
     if jd is not None:
-        spec = extract_job_spec(jd.getvalue().decode("utf-8"))
+        jd_path = write_temp(jd.getvalue(), Path(jd.name).suffix)
+        try:
+            jd_text = load_text(jd_path)
+        finally:
+            jd_path.unlink(missing_ok=True)
+        spec = extract_job_spec(jd_text)
         role, topics = spec.role, spec.topics
     else:
         topics = [topic]
@@ -64,8 +70,8 @@ def start(notes: Any, jd: Any, role: str, topic: str) -> None:
 
 def setup_screen() -> None:
     st.title("Interview prep")
-    notes = st.file_uploader("Your notes (markdown)", type=["md", "markdown", "txt"])
-    jd = st.file_uploader("Job description (optional)", type=["txt", "md"])
+    notes = st.file_uploader("Your notes (markdown, text or PDF)", type=["md", "txt", "pdf"])
+    jd = st.file_uploader("Job description (optional)", type=["md", "txt", "pdf"])
     role = topic = ""
     if jd is None:
         st.caption("No job description? Give a role and a single topic instead.")
@@ -78,9 +84,13 @@ def setup_screen() -> None:
         elif jd is None and not (role.strip() and topic.strip()):
             st.error("Upload a job description, or enter a role and a topic.")
         else:
-            with st.spinner("Preparing your interview..."):
-                start(notes, jd, role.strip(), topic.strip())
-            st.rerun()
+            try:
+                with st.spinner("Preparing your interview..."):
+                    start(notes, jd, role.strip(), topic.strip())
+            except EmptyExtractionError as e:
+                st.error(str(e))
+            else:
+                st.rerun()
 
 
 def interview_screen() -> None:
@@ -91,13 +101,16 @@ def interview_screen() -> None:
         f"{snapshot['current_topic']}"
     )
     st.caption(f"Difficulty {snapshot['current_difficulty']}")
-    st.markdown(f"**{result['__interrupt__'][0].value['question']}**")
+    question = result["__interrupt__"][0].value["question"]
+    text_col, speak_col = st.columns([12, 1])
+    text_col.markdown(f"**{question}**")
+    with speak_col:
+        speak_button(question)
 
-    with st.form("answer_form"):
-        answer = st.text_area(
-            "Your answer", height=300, key=f"answer_{st.session_state.answer_n}"
-        )
-        submitted = st.form_submit_button("Submit", type="primary")
+    answer_key = f"answer_{st.session_state.answer_n}"
+    dictation(answer_key)
+    answer = st.text_area("Your answer", height=300, key=answer_key)
+    submitted = st.button("Submit", type="primary")
 
     if submitted:
         with st.spinner("Evaluating..."):

@@ -6,7 +6,7 @@ from langgraph.types import Command
 
 from interview_prep_agent.graph import graph, make_initial_state
 from interview_prep_agent.jd import extract_job_spec
-from interview_prep_agent.retriever import ingest
+from interview_prep_agent.retriever import ingest, load_text
 
 
 def main() -> None:
@@ -32,7 +32,7 @@ def main() -> None:
         print(f"Ingested {ingest(args.notes)} chunks")
 
     if args.jd:
-        spec = extract_job_spec(args.jd.read_text())
+        spec = extract_job_spec(load_text(args.jd))
         role = spec.role
         topics = spec.topics
         print(f"Role: {role}")

@@ -27,9 +27,19 @@ NEGATIONS = [
 
 MAX_WORDS = 150
 MAX_SENTENCES_FOR_NON_ANSWER = 2
+MIN_COMMAS_AFTER_NEGATION = 2
+
 
 PARENTHETICAL = re.compile(r"\([^)]*,[^)]*\)")
 SENTENCE_END = re.compile(r"[.!?]+")
+
+
+def _commas_after_negation(sentence: str) -> int:
+    lowered = sentence.lower()
+    positions = [lowered.find(n) for n in NEGATIONS if n in lowered]
+    if not positions:
+        return 0
+    return sentence.count(",", min(positions))
 
 
 def split_sentences(text: str) -> list[str]:
@@ -50,10 +60,12 @@ def check_feedback(feedback: str, score: int) -> list[str]:
         violations.append(f"too long: {word_count} words")
 
     for sentence in split_sentences(feedback):
-        if not PARENTHETICAL.search(sentence):
-            continue
-        if any(negation in sentence.lower() for negation in NEGATIONS):
+        if PARENTHETICAL.search(sentence) and any(
+            negation in sentence.lower() for negation in NEGATIONS
+        ):
             violations.append("example list in parentheses after a gap")
+        elif _commas_after_negation(sentence) >= MIN_COMMAS_AFTER_NEGATION:
+            violations.append("list of alternatives after a gap")
 
     if score == 1:
         sentence_count = len(split_sentences(feedback))
