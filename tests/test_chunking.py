@@ -67,3 +67,37 @@ def test_every_chunk_in_a_section_carries_the_breadcrumb() -> None:
 
 def test_chunks_are_not_prefixed_without_headings() -> None:
     assert chunk_markdown("plain text, no headings") == ["plain text, no headings"]
+
+def test_empty_text_produces_no_chunks() -> None:
+    assert chunk_markdown("") == []
+
+
+def test_whitespace_only_text_produces_no_chunks() -> None:
+    assert chunk_markdown("   \n\n  \n") == []
+
+
+def test_heading_with_no_content_produces_no_chunks() -> None:
+    assert chunk_markdown("# Topic\n\n## Sub\n") == []
+
+
+def test_heading_level_jump_builds_a_two_part_breadcrumb() -> None:
+    sections = split_sections("# Top\n\n###### Deep\n\nBody.")
+    assert sections[-1] == ("Top > Deep", "Body.")
+
+
+def test_windows_line_endings_are_normalised() -> None:
+    sections = split_sections("# Topic\r\n\r\nBody line.\r\n")
+    assert sections[-1] == ("Topic", "Body line.")
+
+
+def test_a_single_long_line_still_terminates() -> None:
+    chunks = chunk_markdown("x" * 5000)
+    assert len(chunks) > 1
+    assert all(chunks)
+
+
+def test_table_only_section_is_chunked_with_its_breadcrumb() -> None:
+    rows = "\n".join(f"| row {i} | value {i} |" for i in range(60))
+    chunks = chunk_markdown(f"# Spec\n\n{rows}")
+    assert len(chunks) > 1
+    assert all(c.startswith("Spec\n\n") for c in chunks)

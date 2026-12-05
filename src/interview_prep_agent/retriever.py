@@ -1,4 +1,3 @@
-import atexit
 from pathlib import Path
 
 from fastembed import TextEmbedding
@@ -7,49 +6,65 @@ from qdrant_client.models import Distance, PointStruct, VectorParams
 
 from interview_prep_agent.chunking import chunk_markdown
 
-model = TextEmbedding("BAAI/bge-small-en-v1.5")
-client = QdrantClient(path="./qdrant_data")
+_model: TextEmbedding | None = None
+_client: QdrantClient | None = None
 
 COLLECTION = "notes"
 VECTOR_SIZE = 384
+
+
+def get_client() -> QdrantClient:
+    global _client
+    if _client is None:
+        _client = QdrantClient(path="./qdrant_data")
+    return _client
+
+
+def get_model() -> TextEmbedding:
+    global _model
+    if _model is None:
+        _model = TextEmbedding("BAAI/bge-small-en-v1.5")
+    return _model
 
 
 def ingest(path: Path) -> int:
     """Read a file, chunk it, embed the chunks, and store them. Returns the chunk count."""
     text = path.read_text()
     chunks = chunk_markdown(text)
-    vectors = list(model.embed(chunks))
+    vectors = list(get_model().embed(chunks))
 
-    if client.collection_exists(COLLECTION):
-        client.delete_collection(COLLECTION)
+    if get_client().collection_exists(COLLECTION):
+        get_client().delete_collection(COLLECTION)
 
-    client.create_collection(
+    get_client().create_collection(
         collection_name=COLLECTION,
         vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
     )
-
-    atexit.register(client.close)
 
     points = [
         PointStruct(id=i, vector=vector.tolist(), payload={"text": chunk})
         for i, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True))
     ]
-    client.upsert(collection_name=COLLECTION, points=points)
+    get_client().upsert(collection_name=COLLECTION, points=points)
 
     return len(chunks)
 
 
 def retrieve(query: str, limit: int = 3) -> list[str]:
     """Return the text of the chunks most similar to the query."""
-    if not client.collection_exists(COLLECTION):
+    if not get_client().collection_exists(COLLECTION):
         return []
 
-    query_vector = next(iter(model.embed([query])))
+    query_vector = next(iter(get_model().embed([query])))
 
-    results = client.query_points(
-        collection_name=COLLECTION,
-        query=query_vector.tolist(),
-        limit=limit,
-    ).points
+    results = (
+        get_client()
+        .query_points(
+            collection_name=COLLECTION,
+            query=query_vector.tolist(),
+            limit=limit,
+        )
+        .points
+    )
 
     return [r.payload["text"] for r in results if r.payload]
