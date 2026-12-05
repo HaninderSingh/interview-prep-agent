@@ -9,6 +9,9 @@ Score the answer 1-10 using this rubric:
 7-8 = correct with mechanics and tradeoffs
 9-10 = senior level, with failure modes and numbers
 
+An answer that addresses only part of what was asked cannot score above 5,
+however well that part is put.
+
 Rules:
 - Do not give the candidate the answer. Never list correct techniques, tools, or approaches.
 - Never write phrases like "Actual solutions involve", "You should use", "The answer is", or "Consider using X".

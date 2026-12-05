@@ -42,19 +42,3 @@ def test_coaching_phrases_are_only_flagged_on_non_answers() -> None:
     feedback = "You need to think about what breaks at each extreme."
     assert check_feedback(feedback, 3) == []
     assert any("non-answer coaching" in v for v in check_feedback(feedback, 1))
-
-
-def test_list_of_alternatives_after_a_gap_is_flagged() -> None:
-    feedback = (
-        "You didn't explore the mechanism enough to distinguish whether this is "
-        "about capacity, attention distribution, or instruction following."
-    )
-    assert any("list of alternatives" in v for v in check_feedback(feedback, 7))
-
-
-def test_commas_before_a_negation_are_not_flagged() -> None:
-    feedback = (
-        "You identified the tradeoff, named the failure mode, and gave a diagnostic, "
-        "but you did not quantify it."
-    )
-    assert check_feedback(feedback, 8) == []

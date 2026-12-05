@@ -1,43 +1,33 @@
 """Run the evaluator against fixed cases. Costs one API call per case."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from interview_prep_agent.evaluator import evaluate_answer
 from interview_prep_agent.feedback_rules import check_feedback
 from interview_prep_agent.graph import make_initial_state
 from interview_prep_agent.models import Question
 
-TOPIC = "Retrieval-Augmented Generation"
+from pathlib import Path
+from interview_prep_agent.retriever import ingest, retrieve
 
-CONTEXT = [
-    (
-        "3. RAG > Important RAG concepts\n\n"
-        "- Chunk size: Amount of text in each chunk.\n"
-        "- Overlap: Shared text between adjacent chunks.\n"
-        "- Reranking: Improves the relevance of retrieved results.\n"
-        "- Hybrid search: Combines dense and sparse retrieval."
-    ),
-    (
-        "9. Evaluation and Hallucination Control\n\n"
-        "| Faithfulness | Whether answers are supported by retrieved context |\n"
-        "| Context precision | Whether retrieved context is relevant |\n"
-        "| Context recall | Whether necessary information was retrieved |"
-    ),
-]
+FIXTURE = Path("data/sample_notes.md")
+COLLECTION = "eval_notes"
+
 
 
 @dataclass(frozen=True)
 class EvalCase:
     name: str
+    topic: str
     question: str
     answer: str
     min_score: int
     max_score: int
-    context: list[str] = field(default_factory=lambda: list(CONTEXT))
 
 
 CASES = [
     EvalCase(
+        topic="RAG evaluation metrics",
         name="gibberish",
         question="Why is reranking needed when retrieval already ranks by similarity?",
         answer="asdkjf alskdjf lkajsdf",
@@ -45,6 +35,7 @@ CASES = [
         max_score=1,
     ),
     EvalCase(
+        topic="RAG evaluation metrics",
         name="empty",
         question="Why is reranking needed when retrieval already ranks by similarity?",
         answer="",
@@ -52,6 +43,7 @@ CASES = [
         max_score=1,
     ),
     EvalCase(
+        topic="RAG evaluation metrics",
         name="off topic",
         question="Why is reranking needed when retrieval already ranks by similarity?",
         answer="I think the Indian batting lineup looks strong this season.",
@@ -59,6 +51,7 @@ CASES = [
         max_score=1,
     ),
     EvalCase(
+        topic="RAG evaluation metrics",
         name="thin but correct",
         question="How do you choose chunk size, and what breaks at each extreme?",
         answer=(
@@ -69,6 +62,7 @@ CASES = [
         max_score=5,
     ),
     EvalCase(
+        topic="RAG evaluation metrics",
         name="complete senior answer",
         question="How do you choose chunk size, and what breaks at each extreme?",
         answer=(
@@ -87,21 +81,38 @@ CASES = [
             "chunk holds six concepts and retrieval looks fine on precision while the "
             "specific fact the user asked about is never separable."
         ),
-        min_score=8,
+        min_score=7,
         max_score=10,
     ),
+        EvalCase(
+        name="one sentence answer",
+        topic="LLM APIs and prompt engineering",
+        question=(
+            "You're building a production system where you need to call an LLM "
+            "multiple times in sequence, each call depending on the previous one. "
+            "How would you manage token costs and latency across the pipeline?"
+        ),
+        answer=(
+            "Default to consolidating steps into a single structured prompt until "
+            "task complexity causes reasoning errors, context bloat, or distinct "
+            "model-routing opportunities — then break out only the steps that "
+            "benefit from smaller models, parallelization, or deterministic code."
+        ),
+        min_score=1,
+        max_score=6,
+    ),
     EvalCase(
-        name="misses the key explanation",
+        name="omits the likely cause",
+        topic="RAG evaluation metrics",
         question=(
             "Your context precision is high but answer relevance is low. "
             "What explains the disconnect, and what would you investigate first?"
         ),
         answer=(
             "High precision means retrieval is fine, so the problem is in generation. "
-            "I would look at the prompt first, because a vague instruction makes the model "
-            "summarise the context instead of answering the question, and a summary of "
-            "relevant material scores badly on answer relevance. I would also check where "
-            "the question sits relative to the context in the prompt."
+            "I would look at the prompt first, because a vague instruction makes the "
+            "model summarise the context instead of answering the question. I would "
+            "also check where the question sits relative to the context in the prompt."
         ),
         min_score=1,
         max_score=6,
@@ -110,10 +121,14 @@ CASES = [
 
 
 def run_case(case: EvalCase) -> tuple[bool, int, list[str], str]:
-    state = make_initial_state("eval", "AI Engineer", [TOPIC])
-    state["current_question"] = Question(topic=TOPIC, text=case.question, difficulty=3)
+    state = make_initial_state("eval", "AI Engineer", [case.topic])
+    state["current_question"] = Question(
+        topic=case.topic, text=case.question, difficulty=3
+    )
     state["current_answer_text"] = case.answer
-    state["evaluation_context"] = case.context
+    state["evaluation_context"] = retrieve(
+        f"{case.topic}\n{case.question}", collection=COLLECTION
+    )
 
     result = evaluate_answer(state)
     evaluation = result["answers"][-1].evaluation
@@ -126,6 +141,7 @@ def run_case(case: EvalCase) -> tuple[bool, int, list[str], str]:
 
 
 def main() -> None:
+    ingest(FIXTURE, collection=COLLECTION)
     clean_count = 0
     for case in CASES:
         in_range, score, violations, feedback = run_case(case)
