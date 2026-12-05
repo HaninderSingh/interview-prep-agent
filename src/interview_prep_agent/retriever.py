@@ -6,6 +6,7 @@ from qdrant_client.models import Distance, PointStruct, VectorParams
 
 from interview_prep_agent.chunking import chunk_markdown
 
+
 _model: TextEmbedding | None = None
 _client: QdrantClient | None = None
 
@@ -27,17 +28,17 @@ def get_model() -> TextEmbedding:
     return _model
 
 
-def ingest(path: Path) -> int:
+def ingest(path: Path, collection: str = COLLECTION) -> int:
     """Read a file, chunk it, embed the chunks, and store them. Returns the chunk count."""
     text = path.read_text()
     chunks = chunk_markdown(text)
     vectors = list(get_model().embed(chunks))
 
-    if get_client().collection_exists(COLLECTION):
-        get_client().delete_collection(COLLECTION)
+    if get_client().collection_exists(collection):
+        get_client().delete_collection(collection)
 
     get_client().create_collection(
-        collection_name=COLLECTION,
+        collection_name=collection,
         vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
     )
 
@@ -45,26 +46,22 @@ def ingest(path: Path) -> int:
         PointStruct(id=i, vector=vector.tolist(), payload={"text": chunk})
         for i, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True))
     ]
-    get_client().upsert(collection_name=COLLECTION, points=points)
+    get_client().upsert(collection_name=collection, points=points)
 
     return len(chunks)
 
 
-def retrieve(query: str, limit: int = 3) -> list[str]:
+def retrieve(query: str, limit: int = 3, collection: str = COLLECTION) -> list[str]:
     """Return the text of the chunks most similar to the query."""
-    if not get_client().collection_exists(COLLECTION):
+    if not get_client().collection_exists(collection):
         return []
 
     query_vector = next(iter(get_model().embed([query])))
 
-    results = (
-        get_client()
-        .query_points(
-            collection_name=COLLECTION,
-            query=query_vector.tolist(),
-            limit=limit,
-        )
-        .points
-    )
+    results = get_client().query_points(
+        collection_name=collection,
+        query=query_vector.tolist(),
+        limit=limit,
+    ).points
 
     return [r.payload["text"] for r in results if r.payload]
