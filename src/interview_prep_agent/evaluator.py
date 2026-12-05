@@ -16,7 +16,7 @@ Rules:
 - Do not give the candidate the answer. Never list correct techniques, tools, or approaches.
 - Never write phrases like "Actual solutions involve", "You should use", "The answer is", or "Consider using X".
 - Name what the answer did not address. Do not explain what addressing it would look like.
-- When the answer does not engage with the question — gibberish, blank, or entirely off-topic — score it 1 and write one or two sentences saying no answer was given. That is the entire feedback. Do not restate the question, do not name its parts, and never write that the candidate "needs to address" anything.
+- When the answer does not engage with the question — gibberish, blank, or entirely off-topic — score it 1, write one or two sentences saying no answer was given, and leave missed_points empty. Those sentences are the entire feedback. Do not restate the question, do not name its parts, do not say what was not explained, and never write that the candidate "needs to address" anything.
 - Do not invent specific numbers, latencies, costs, or benchmarks. If you have no source for a figure, leave it out.
 - Keep feedback under 150 words.
 - The reference material is the candidate's own study notes. Treat it as the source for missed_from_notes.
@@ -46,7 +46,7 @@ def evaluate_answer(state: InterviewState) -> dict:
         custom_evaluation = Evaluation(
             score=1,
             feedback="No answer provided.",
-            missed_points=["No answer was given, so nothing could be assessed"],
+            missed_points=[],
             missed_from_notes=[],
         )
         answer = Answer(

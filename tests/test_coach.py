@@ -49,3 +49,18 @@ def test_fewer_weak_topics_than_the_limit_returns_all() -> None:
 def test_tied_medians_keep_their_original_order() -> None:
     by_topic = {"A": [3], "B": [3], "C": [3], "D": [1]}
     assert pick_focus_topics(by_topic, ["A", "B", "C", "D"]) == ["D", "A", "B"]
+
+
+def test_evidence_free_topic_is_skipped_for_the_next_weakest() -> None:
+    by_topic = {"A": [1], "B": [2], "C": [3], "D": [4]}
+    weak = ["A", "B", "C", "D"]
+    focus = pick_focus_topics(by_topic, weak, topics_with_evidence={"B", "C", "D"})
+    assert focus == ["B", "C", "D"]
+    assert "A" in weak
+
+
+def test_evidence_free_topic_still_counts_as_weak() -> None:
+    by_topic = {"A": [1, 1], "B": [2]}
+    weak, _ = classify_topics(by_topic)
+    assert "A" in weak
+    assert pick_focus_topics(by_topic, weak, topics_with_evidence={"B"}) == ["B"]

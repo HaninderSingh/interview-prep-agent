@@ -19,7 +19,10 @@ class Evaluation(BaseModel):
             "Phrase each as the gap itself, never as the correct answer — "
             "write 'did not address how output is validated before reaching customers', "
             "not 'should add a validation layer'. "
-            "Never name a technique, tool, or solution."
+            "Never name a technique, tool, or solution. "
+            "Leave this list empty when the answer does not engage with the "
+            "question at all — gibberish, blank, or off-topic. A non-answer has "
+            "no identifiable gaps, and the question's own dimensions are not gaps."
         )
     )
     missed_from_notes: list[str] = Field(

@@ -16,6 +16,8 @@ Each item must name a specific concept, technique, or thing to build. No vague a
 
 Rules:
 - Do not invent specific numbers, thresholds, latencies, costs, or benchmarks. If an action item involves defining or measuring a threshold, tell the candidate to derive it from their own system; do not supply a figure.
+- Do not invent specifics that are not in the input: no counts of sources or papers, no years of experience, no named people, tools, or datasets, no example values. If a quantity or example is needed, tell the candidate to choose it themselves.
+- Never give the candidate the answer to the question they missed. An action item states what to produce, never what the answer is. Do not explain the concept, define it, or describe how or why it works — not in the sentence, not in a parenthetical, not in a list of "what it should cover". Name the subject and the deliverable only; the candidate supplies the content.
 - Ground every action item in what this candidate actually missed in their answers. Do not add generic study advice for the topic.
 - Each action item must have a concrete finishable output — a written comparison, a working prototype, a documented decision. Avoid "understand X" or "learn about Y".
 
@@ -32,14 +34,23 @@ def coach(state: InterviewState) -> dict:
 
     plan: dict[str, list[str]] = {}
 
-    focus_topics = pick_focus_topics(by_topic, weak_topics)
+    missed_by_topic: dict[str, list[str]] = {}
+    notes_by_topic: dict[str, list[str]] = {}
+    for ans in state["answers"]:
+        if ans.evaluation is None:
+            continue
+        topic = ans.question.topic
+        missed_by_topic.setdefault(topic, []).extend(ans.evaluation.missed_points)
+        notes_by_topic.setdefault(topic, []).extend(ans.evaluation.missed_from_notes)
+
+    topics_with_evidence = {
+        t for t in by_topic if missed_by_topic.get(t) or notes_by_topic.get(t)
+    }
+
+    focus_topics = pick_focus_topics(by_topic, weak_topics, topics_with_evidence)
     for topic in focus_topics:
-        topic_missed: list[str] = []
-        notes_missed: list[str] = []
-        for ans in state["answers"]:
-            if ans.question.topic == topic and ans.evaluation is not None:
-                topic_missed.extend(ans.evaluation.missed_points)
-                notes_missed.extend(ans.evaluation.missed_from_notes)
+        topic_missed = missed_by_topic.get(topic, [])
+        notes_missed = notes_by_topic.get(topic, [])
 
         user_message = f"""Role: {state["role"]}
 Weak Topics: {topic}
@@ -94,7 +105,19 @@ def classify_topics(by_topic: dict[str, list[int]]) -> tuple[list[str], list[str
 def pick_focus_topics(
     by_topic: dict[str, list[int]],
     weak_topics: list[str],
+    topics_with_evidence: set[str] | None = None,
     limit: int = FOCUS_TOPIC_LIMIT,
 ) -> list[str]:
-    topic_medians = {topic: median(by_topic[topic]) for topic in weak_topics}
-    return sorted(weak_topics, key=lambda t: topic_medians[t])[:limit]
+    """Weakest-first topics to build plans for.
+
+    Topics without evidence (no missed points, no missed notes) are skipped so
+    the next-weakest topic that has evidence takes the slot. They stay in
+    weak_topics; they just have nothing to ground a plan in.
+    """
+    candidates = [
+        t
+        for t in weak_topics
+        if topics_with_evidence is None or t in topics_with_evidence
+    ]
+    topic_medians = {topic: median(by_topic[topic]) for topic in candidates}
+    return sorted(candidates, key=lambda t: topic_medians[t])[:limit]

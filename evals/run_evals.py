@@ -1,18 +1,16 @@
 """Run the evaluator against fixed cases. Costs one API call per case."""
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from interview_prep_agent.evaluator import evaluate_answer
 from interview_prep_agent.feedback_rules import check_feedback
 from interview_prep_agent.graph import make_initial_state
 from interview_prep_agent.models import Question
-
-from pathlib import Path
 from interview_prep_agent.retriever import ingest, retrieve
 
 FIXTURE = Path("data/sample_notes.md")
 COLLECTION = "eval_notes"
-
 
 
 @dataclass(frozen=True)
@@ -84,7 +82,7 @@ CASES = [
         min_score=7,
         max_score=10,
     ),
-        EvalCase(
+    EvalCase(
         name="one sentence answer",
         topic="LLM APIs and prompt engineering",
         question=(
