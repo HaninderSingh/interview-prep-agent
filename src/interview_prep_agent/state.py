@@ -19,3 +19,4 @@ class InterviewState(TypedDict):
     weak_topics: list[str]
     learning_plan: dict[str, list[str]] | None
     role: str
+    collection: str

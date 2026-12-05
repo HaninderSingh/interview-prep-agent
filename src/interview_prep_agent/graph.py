@@ -12,7 +12,9 @@ from interview_prep_agent.router import route, should_continue
 from interview_prep_agent.state import InterviewState
 
 
-def make_initial_state(session_id: str, role: str, topics: list[str]) -> InterviewState:
+def make_initial_state(
+    session_id: str, role: str, topics: list[str], collection: str = "notes"
+) -> InterviewState:
     return InterviewState(
         session_id=session_id,
         current_question=None,
@@ -29,6 +31,7 @@ def make_initial_state(session_id: str, role: str, topics: list[str]) -> Intervi
         topics=topics,
         topic_index=0,
         role=role,
+        collection=collection,
     )
 
 

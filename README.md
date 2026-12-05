@@ -15,8 +15,9 @@ judging an answer.
 
 ```bash
 uv sync
-echo "ANTHROPIC_API_KEY=sk-..." > .env
 ```
+
+Create a `.env` file in the repo root containing `ANTHROPIC_API_KEY=your-key`.
 
 From a job description, which decides the role and the topic list:
 
@@ -210,3 +211,18 @@ the CLI loses content before the program sees it. The fix is a web frontend, not
 change to the reader.
 
 **Notes with embedded image URLs put noise in chunks.** Plain markdown works best.
+
+---
+
+## Web UI
+
+```bash
+uv run streamlit run app.py
+```
+
+Upload your notes, then either a job description or a role and one topic. Long
+answers go in a text area, so nothing is truncated. Each browser session gets its
+own Qdrant collection, so concurrent users do not overwrite each other's notes.
+Interview state is held in memory: restarting the server loses in-flight sessions.
+
+_Screenshot: TODO_
