@@ -262,8 +262,11 @@ already in the training data; a project's own numbers and decisions are not.
 
 **Notes with embedded image URLs put noise in chunks.** Plain markdown works best.
 
-**Qdrant runs in local file mode.** An ephemeral deploy filesystem loses the index
-on restart; this needs a volume, a managed instance, or re-ingestion on startup.
+**The vector index is rebuilt from each session's upload.** Qdrant runs in local
+file mode and the app ingests the user's notes at the start of every session, so
+the index is never expected to survive a restart. That is why an ephemeral deploy
+filesystem is not a problem here. A variant that served a persistent shared corpus
+instead would need a volume or a managed instance.
 
 **Only one process can use the vector store at a time.** Local file mode takes an
 exclusive lock on its directory, so the retrieval tests fail while the app is
@@ -287,6 +290,10 @@ Upload your notes, then either a job description or a role and one topic. Long
 answers go in a text area, so nothing is truncated. Each browser session gets its
 own Qdrant collection, so concurrent users do not overwrite each other's notes.
 Interview state is held in memory: restarting the server loses in-flight sessions.
+
+Setting `APP_PASSWORD` puts a shared password in front of the app. It exists to stop
+a public URL spending the owner's API budget, not to secure anything. Leaving it
+unset disables the gate.
 
 ### Voice
 

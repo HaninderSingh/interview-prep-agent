@@ -1,3 +1,5 @@
+import hmac
+import os
 import tempfile
 import uuid
 from pathlib import Path
@@ -70,7 +72,9 @@ def start(notes: Any, jd: Any, role: str, topic: str) -> None:
 
 def setup_screen() -> None:
     st.title("Interview prep")
-    notes = st.file_uploader("Your notes (markdown, text or PDF)", type=["md", "txt", "pdf"])
+    notes = st.file_uploader(
+        "Your notes (markdown, text or PDF)", type=["md", "txt", "pdf"]
+    )
     jd = st.file_uploader("Job description (optional)", type=["md", "txt", "pdf"])
     role = topic = ""
     if jd is None:
@@ -149,6 +153,22 @@ def report_screen() -> None:
             st.session_state.pop(key, None)
         st.rerun()
 
+
+def password_gate() -> None:
+    """Cost gate, not authentication: stops a public URL spending the owner's API budget."""
+    expected = os.environ.get("APP_PASSWORD")
+    if not expected or st.session_state.get("authed"):
+        return
+    entered = st.text_input("Password", type="password")
+    if entered:
+        if hmac.compare_digest(entered.encode(), expected.encode()):
+            st.session_state.authed = True
+            st.rerun()
+        st.error("Wrong password.")
+    st.stop()
+
+
+password_gate()
 
 stage = st.session_state.get("stage", "setup")
 if stage == "interview":

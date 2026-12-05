@@ -33,7 +33,6 @@ PARENTHETICAL = re.compile(r"\([^)]*,[^)]*\)")
 SENTENCE_END = re.compile(r"[.!?]+")
 
 
-
 def split_sentences(text: str) -> list[str]:
     return [piece.strip() for piece in SENTENCE_END.split(text) if piece.strip()]
 
@@ -55,7 +54,7 @@ def check_feedback(feedback: str, score: int) -> list[str]:
         if PARENTHETICAL.search(sentence) and any(
             negation in sentence.lower() for negation in NEGATIONS
         ):
-            violations.append("example list in parentheses after a gap")   
+            violations.append("example list in parentheses after a gap")
 
     if score == 1:
         sentence_count = len(split_sentences(feedback))
