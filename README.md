@@ -1,0 +1,212 @@
+# Interview Prep Agent
+
+A mock technical interviewer that builds its questions from a job description and
+your own notes, scores your answers, adapts the difficulty as it goes, and ends
+with a study plan for the topics you were weakest on.
+
+It is a **deterministic workflow with three LLM-backed nodes**, not a multi-agent
+system. Routing, difficulty and topic progression are plain code. The model is
+used for three things only: reading a job description, asking a question, and
+judging an answer.
+
+---
+
+## Running it
+
+```bash
+uv sync
+echo "ANTHROPIC_API_KEY=sk-..." > .env
+```
+
+From a job description, which decides the role and the topic list:
+
+```bash
+uv run interview-prep-agent --jd data/sample_jd.txt --notes data/sample_notes.md
+```
+
+Or a single topic, for any subject at all — the prompts carry no domain of their own:
+
+```bash
+uv run interview-prep-agent --role "Product Owner" --topic "stakeholder prioritisation" --notes my_notes.md
+```
+
+`--debug` prints the retrieved chunks and the per-answer gap lists.
+
+---
+
+## How it works
+
+```
+START
+  → retrieve_context            notes relevant to the current topic
+  → ask_question                one question, at the current difficulty
+  → collect_answer              interrupt(); waits for the candidate
+  → retrieve_evaluation_context notes relevant to this question
+  → evaluate_answer             score, feedback, gaps
+  → route                       adjust difficulty, advance topic
+      ├── continue → retrieve_context
+      └── done     → coach → END
+```
+
+The interrupt is a real pause: a checkpointer holds the state, and the CLI
+resumes the graph with `Command(resume=answer_text)`. The same mechanism would
+let a web frontend pick a session up later.
+
+Retrieval is Qdrant in local file mode with `fastembed`
+(`BAAI/bge-small-en-v1.5`, 384 dimensions). Nothing leaves the machine except
+the model calls.
+
+---
+
+## Decisions worth explaining
+
+### Retrieval
+
+**Every chunk carries its heading path.** A chunk cut out of a markdown table is
+a row with no subject — `| Retrieval results | Top-5 relevant results |` says
+nothing about which system it belongs to. Prefixing the heading breadcrumb
+(`12. Your Project > Technical points`) gives the chunk its position back.
+Measured: the table holding a project's own implementation details was not
+retrievable at all before this, and is the top hit after.
+
+**Overlap and breadcrumbs solve different problems.** Overlap looks back a fixed
+short distance and protects a sentence that straddles a cut. A breadcrumb reaches
+the structural parent however far away it is. With a 350-character chunk and a
+heading 1,500 characters above it, overlap cannot reach the heading — the two are
+not substitutes.
+
+**Chunk size is 350, measured rather than chosen.** At 500, a single chunk held
+eight RAG concepts in one vector, so no query could separate them: asking about
+reranking returned the chunk-size definition. At 250, discrimination improved and
+the reranking content surfaced, but chunks began mid-sentence. 350 is the point
+where both costs are tolerable on this corpus. Breadcrumbs are what made the
+smaller sizes viable at all, since the heading now travels with the fragment.
+
+**The evaluation query is the topic plus the question, not either alone.** The
+question alone drifts: its generic vocabulary pulls in generic sections and the
+anchor to the specific subject is lost. The topic alone is too broad to tell one
+question from another. Concatenating them keeps the anchor and adds the refinement.
+
+### Structured output
+
+**Response schemas are flat.** A nested Pydantic model makes
+`model_json_schema()` emit `$defs` and `$ref`, and the model returns `{}`.
+Printing the schema is what proved it, after two wrong guesses about the cause.
+The learning plan is now generated one topic at a time against a flat schema.
+
+**Truncation is a silent failure, so it is checked explicitly.** When a response
+hits `max_tokens`, the `tool_use` block is cut off and the SDK surfaces whatever
+partial JSON it can parse. Required Pydantic fields turned that into a loud
+`ValidationError`; optional fields would have let half an evaluation through
+unnoticed. `call_structured` now inspects `stop_reason` before parsing and raises
+with the tool name and the budget in the message.
+
+**A field in the schema beats a rule in the prompt.** A prompt rule saying to use
+the notes "when the material actually covers the question" was ignored — the
+escape clause became the default. Making `missed_from_notes` a required field
+forced the model to read the material in order to fill it, because a forced tool
+call has no option to skip a key.
+
+### Evaluation and coaching
+
+**The evaluator tests; the coach teaches.** The same feedback cannot both withhold
+the answer and supply it. Resolved by phase: during the interview, feedback names
+what the answer did not address and stops there, and a non-answer gets a score and
+one sentence. After the interview, the coach has the gaps and the notes and is free
+to be explicit.
+
+**The router has no LLM in it.** Difficulty changes on score bands and topics
+advance on a count, both in code. Routing that is deterministic is testable, and
+`should_continue` is a pure predicate — LangGraph may call a conditional edge more
+than once, so a side effect there would move the topic twice.
+
+**Empty answers are scored in code, not by the model.** On an empty string the
+model anchored to the middle of the rubric and returned a 4 or 5. A deterministic
+guard returns 1 without spending a call.
+
+**Topic classification uses the median, not the mean.** Three answers of 7, 9 and 1
+average to 5.67 and mark an otherwise strong topic weak, because one skipped
+question is not evidence of weakness. The median ignores a single outlier. This
+only holds for an odd number of questions per topic, which is why that constant is 3.
+
+**The plan covers the three weakest topics, not all of them.** Eight topics with
+five action items each is forty items, and each item is hours of work. All weak
+topics are still reported; only the worst three get a plan.
+
+### Mechanics
+
+**The embedding model and the vector client are created lazily.** Importing the
+retriever used to load the model and open the local store, which is why
+`--help` raised an `ImportError` from the client's finaliser at interpreter
+shutdown: printing a usage message should not touch a database. The same
+import-time work made the test suite 76x slower before `__init__.py` was emptied.
+
+---
+
+## How a bug was actually found
+
+The evaluator was ignoring the notes. The first theory was the prompt, so the
+prompt rule was rewritten. The second was the schema, so a required field was
+added. Neither worked.
+
+The third step was to print the retrieved chunks. The material was never in the
+context: the valuable content lived in markdown tables, tables chunk badly, and
+their embeddings never matched the query. The field had been reporting honestly
+all along — there was nothing in the context to report.
+
+Two assumptions, both plausible, both wrong, and the answer came from
+instrumentation rather than reasoning. The `--debug` flag exists because of this.
+
+---
+
+## Tests and evals
+
+```bash
+uv run pytest                      # 42 tests, no API calls
+uv run python evals/run_evals.py   # 6 cases, 6 API calls
+```
+
+The split is deliberate. Everything that can be checked without a model call is a
+test: chunking, breadcrumbs, median classification, focus-topic selection,
+retrieval against a committed fixture, and the feedback rule checker. Only score
+calibration needs the model, so it lives in `evals/` and is never collected by
+pytest — a test suite that costs money gets run less often.
+
+Two of the tests are worth singling out. One asserts that a table row is
+retrievable through a query that matches only its breadcrumb; delete the
+breadcrumb logic and it fails. Another asserts that an unrelated query still
+returns chunks. That one passes because cosine similarity has no floor, and it is
+written to fail the day a relevance gate is added.
+
+---
+
+## Known limitations
+
+**Similarity has no floor.** An unrelated query still returns chunks — measured at
+roughly 0.40 for text with nothing to do with the query, against a lead of about
+0.06 for the correct answer. There is no relevance gate yet, so the prompt asks
+the model to ignore material that does not fit, which is a mitigation and not a fix.
+
+**The eval set is a regression net, not a quality measure.** Its context is
+hand-fed, which makes the cases easier than production, and a semantic leak that
+uses no banned phrase passes the rule checker. A real leak was observed and missed
+by it: feedback that stated the answer outright in plain prose.
+
+**Score calibration is unverified.** Two over-scores were observed by eye — a
+one-line answer scoring 7, and an answer that omitted the single most likely
+explanation also scoring 7 — and neither has been reproduced as an eval case.
+Until they are, there is nothing to fix. Scores also move between runs, so a
+single run settles nothing.
+
+**Notes made of definitions add nothing.** Retrieval only helps where the notes
+contain something the model does not already know. A glossary of standard terms is
+already in the training data; a project's own numbers and decisions are not.
+
+**Qdrant runs in local file mode.** An ephemeral deploy filesystem loses the index
+on restart; this needs a volume, a managed instance, or re-ingestion on startup.
+
+**Terminal input truncates long answers.** Pasting a long multi-line answer into
+the CLI loses content before the program sees it. The fix is a web frontend, not a
+change to the reader.
+
+**Notes with embedded image URLs put noise in chunks.** Plain markdown works best.
