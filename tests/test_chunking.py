@@ -68,6 +68,7 @@ def test_every_chunk_in_a_section_carries_the_breadcrumb() -> None:
 def test_chunks_are_not_prefixed_without_headings() -> None:
     assert chunk_markdown("plain text, no headings") == ["plain text, no headings"]
 
+
 def test_empty_text_produces_no_chunks() -> None:
     assert chunk_markdown("") == []
 

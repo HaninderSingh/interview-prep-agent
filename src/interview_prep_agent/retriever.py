@@ -6,7 +6,6 @@ from qdrant_client.models import Distance, PointStruct, VectorParams
 
 from interview_prep_agent.chunking import chunk_markdown
 
-
 _model: TextEmbedding | None = None
 _client: QdrantClient | None = None
 
@@ -58,10 +57,14 @@ def retrieve(query: str, limit: int = 3, collection: str = COLLECTION) -> list[s
 
     query_vector = next(iter(get_model().embed([query])))
 
-    results = get_client().query_points(
-        collection_name=collection,
-        query=query_vector.tolist(),
-        limit=limit,
-    ).points
+    results = (
+        get_client()
+        .query_points(
+            collection_name=collection,
+            query=query_vector.tolist(),
+            limit=limit,
+        )
+        .points
+    )
 
     return [r.payload["text"] for r in results if r.payload]
