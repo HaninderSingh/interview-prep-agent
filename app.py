@@ -14,6 +14,7 @@ from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 from interview_prep_agent.graph import build_interview_graph, make_initial_state, serde
 from interview_prep_agent.jd import extract_job_spec
+from interview_prep_agent.ocr import OcrError
 from interview_prep_agent.retriever import EmptyExtractionError, ingest, load_text
 from voice import dictation, speak_button
 
@@ -45,23 +46,29 @@ def config() -> RunnableConfig:
 
 
 def ingest_notes(files: list[Any], collection: str) -> tuple[int, list[str]]:
-    """Ingest each file into one collection. Returns (total chunks, error messages)."""
-    total, errors = 0, []
+    """Ingest each file into one collection. Returns (total chunks, skipped files)."""
+    total, skipped = 0, []
     ingested_any = False
     for f in files:
         path = write_temp(f.getvalue(), Path(f.name).suffix)
         try:
             # The first good file replaces any stale collection; the rest append.
-            total += ingest(path, collection, append=ingested_any)
+            total += ingest(path, collection, append=ingested_any, ocr_fallback=True)
             ingested_any = True
         except EmptyExtractionError:
-            errors.append(
-                f"{f.name} has no extractable text. It may be a scan; "
-                "try a text-based PDF or paste the content into a .md or .txt file."
-            )
+            skipped.append(f"{f.name} (no readable text)")
+        except OcrError as e:
+            skipped.append(f"{f.name} ({e})")
         finally:
             path.unlink(missing_ok=True)
-    return total, errors
+    return total, skipped
+
+
+def notes_summary(n_files: int, skipped: list[str]) -> str:
+    summary = f"{n_files - len(skipped)} of {n_files} files ingested"
+    if skipped:
+        summary += f"; {len(skipped)} skipped: {', '.join(skipped)}"
+    return summary
 
 
 def jd_text_from(jd_file: Any, jd_pasted: str) -> str:
@@ -72,7 +79,7 @@ def jd_text_from(jd_file: Any, jd_pasted: str) -> str:
         return ""
     path = write_temp(jd_file.getvalue(), Path(jd_file.name).suffix)
     try:
-        return load_text(path)
+        return load_text(path, ocr_fallback=True)
     finally:
         path.unlink(missing_ok=True)
 
@@ -82,10 +89,9 @@ def start(
 ) -> bool:
     """Returns False (after showing errors) if no notes file could be ingested."""
     collection = session_collection()
-    total, errors = ingest_notes(notes, collection)
+    total, skipped = ingest_notes(notes, collection)
     if total == 0:
-        for message in errors:
-            st.error(message)
+        st.error(notes_summary(len(notes), skipped))
         return False
 
     jd_text = jd_text_from(jd_file, jd_pasted)
@@ -95,7 +101,7 @@ def start(
     else:
         topics = [topic]
 
-    st.session_state.notes_report = (len(notes) - len(errors), total, errors)
+    st.session_state.notes_report = (len(notes), total, skipped)
     st.session_state.thread_id = uuid.uuid4().hex
     state = make_initial_state(st.session_state.thread_id, role, topics, collection)
     st.session_state.result = get_graph().invoke(state, config())
@@ -145,10 +151,12 @@ def setup_screen() -> None:
 
 def interview_screen() -> None:
     result = st.session_state.result
-    files_ok, chunks, errors = st.session_state.notes_report
-    for message in errors:
-        st.error(message)
-    st.caption(f"Ingested {chunks} chunks from {files_ok} notes file(s).")
+    n_files, chunks, skipped = st.session_state.notes_report
+    summary = notes_summary(n_files, skipped)
+    if skipped:
+        st.warning(f"{summary} ({chunks} chunks)")
+    else:
+        st.caption(f"{summary} ({chunks} chunks)")
     snapshot = get_graph().get_state(config()).values
     st.subheader(
         f"Topic {snapshot['topic_index'] + 1} of {len(snapshot['topics'])}: "

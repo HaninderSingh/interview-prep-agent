@@ -13,6 +13,7 @@ scratch/
 # Secrets
 .env
 qdrant_data/
+.ocr_cache/
 
 data/*.md
 !data/sample_notes.md

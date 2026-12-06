@@ -38,12 +38,19 @@ class EmptyExtractionError(ValueError):
     """A PDF yielded no usable text, so using it would silently give an empty corpus."""
 
 
-def load_text(path: Path) -> str:
-    """Read a notes or job description file. PDFs go through pypdf; the rest as text."""
+def load_text(path: Path, ocr_fallback: bool = False) -> str:
+    """Read a notes or job description file. PDFs go through pypdf; the rest as text.
+
+    With ocr_fallback, a PDF that pypdf finds no text in is transcribed by Claude.
+    """
     if path.suffix.lower() != ".pdf":
         return path.read_text()
 
     text = "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+    if ocr_fallback and len(text.strip()) < MIN_EXTRACTED_CHARS:
+        from interview_prep_agent.ocr import transcribe_pdf
+
+        text = transcribe_pdf(path.read_bytes())
     if len(text.strip()) < MIN_EXTRACTED_CHARS:
         raise EmptyExtractionError(
             f"{path.name} has no extractable text. It may be a scan; "
@@ -52,13 +59,18 @@ def load_text(path: Path) -> str:
     return text
 
 
-def ingest(path: Path, collection: str = COLLECTION, append: bool = False) -> int:
+def ingest(
+    path: Path,
+    collection: str = COLLECTION,
+    append: bool = False,
+    ocr_fallback: bool = False,
+) -> int:
     """Read a file, chunk it, embed the chunks, and store them. Returns the chunk count.
 
     By default the collection is recreated. With append=True the chunks are added to
     what is already there (the collection is created if missing).
     """
-    text = load_text(path)
+    text = load_text(path, ocr_fallback)
     chunks = chunk_markdown(text)
     vectors = list(get_model().embed(chunks))
 
