@@ -1,6 +1,7 @@
 import hmac
 import os
 import tempfile
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,12 @@ from streamlit.runtime.scriptrunner import get_script_run_ctx
 from interview_prep_agent.graph import build_interview_graph, make_initial_state, serde
 from interview_prep_agent.jd import extract_job_spec
 from interview_prep_agent.ocr import OcrError
-from interview_prep_agent.retriever import EmptyExtractionError, ingest, load_text
+from interview_prep_agent.retriever import (
+    EmptyExtractionError,
+    ingest_text,
+    load_text,
+    load_texts,
+)
 from voice import dictation, speak_button
 
 
@@ -48,18 +54,37 @@ def config() -> RunnableConfig:
 def ingest_notes(files: list[Any], collection: str) -> tuple[int, list[str]]:
     """Ingest each file into one collection. Returns (total chunks, skipped files)."""
     total, skipped = 0, []
-    ingested_any = False
-    for f in files:
-        path = write_temp(f.getvalue(), Path(f.name).suffix)
-        try:
-            # The first good file replaces any stale collection; the rest append.
-            total += ingest(path, collection, append=ingested_any, ocr_fallback=True)
-            ingested_any = True
-        except EmptyExtractionError:
-            skipped.append(f"{f.name} (no readable text)")
-        except OcrError as e:
-            skipped.append(f"{f.name} ({e})")
-        finally:
+    paths = [write_temp(f.getvalue(), Path(f.name).suffix) for f in files]
+    names = {path: f.name for path, f in zip(paths, files, strict=True)}
+    progress = st.empty()
+    started = time.perf_counter()
+
+    def show(done: int, count: int, path: Path) -> None:
+        progress.text(f"Reading notes: {done} of {count} done \u00b7 {names[path]}")
+
+    try:
+        # Phase 1, in parallel: reading files, which for scans means waiting on OCR.
+        texts = load_texts(paths, ocr_fallback=True, on_done=show)
+        progress.caption(
+            f"Read {len(files)} files in {time.perf_counter() - started:.0f}s"
+        )
+        # Phase 2, one at a time: embedding is quick and Qdrant's local store is
+        # not meant for concurrent writers.
+        ingested_any = False
+        for path, text in zip(paths, texts, strict=True):
+            name = names[path]
+            if isinstance(text, EmptyExtractionError):
+                skipped.append(f"{name} (no readable text)")
+            elif isinstance(text, OcrError):
+                skipped.append(f"{name} ({text})")
+            elif isinstance(text, Exception):
+                raise text
+            else:
+                # The first good file replaces any stale collection; the rest append.
+                total += ingest_text(text, collection, append=ingested_any)
+                ingested_any = True
+    finally:
+        for path in paths:
             path.unlink(missing_ok=True)
     return total, skipped
 

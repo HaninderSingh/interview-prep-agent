@@ -1,5 +1,7 @@
 import atexit
 import uuid
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from fastembed import TextEmbedding
@@ -59,6 +61,44 @@ def load_text(path: Path, ocr_fallback: bool = False) -> str:
     return text
 
 
+def load_texts(
+    paths: list[Path],
+    ocr_fallback: bool = False,
+    on_done: Callable[[int, int, Path], None] | None = None,
+) -> list[str | Exception]:
+    """load_text for many files at once. Returns one text or exception per path, in order.
+
+    Image-only PDFs spend ~2 minutes each waiting on the API, which is I/O wait, so
+    threads overlap it well. Concurrency is capped (see ocr.MAX_WORKERS) because the API
+    rate limit, not CPU, is the bottleneck.
+
+    A failure in one file is returned in its slot instead of raised, so the others
+    still finish and the caller can say which file failed and why.
+
+    on_done(finished, total, path) is called as each file *completes*, not when it
+    starts, and always from the calling thread, never a worker: the caller can safely
+    touch UI state in it.
+    """
+    from interview_prep_agent.ocr import MAX_WORKERS
+
+    results: list[str | Exception] = [RuntimeError("not loaded")] * len(paths)
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+        futures = {
+            pool.submit(load_text, path, ocr_fallback): i
+            for i, path in enumerate(paths)
+        }
+        # as_completed yields in finish order, so progress tracks real work.
+        for done, future in enumerate(as_completed(futures), start=1):
+            i = futures[future]
+            try:
+                results[i] = future.result()
+            except Exception as e:  # noqa: BLE001 - any failure is reported in its file's slot
+                results[i] = e
+            if on_done:
+                on_done(done, len(paths), paths[i])
+    return results
+
+
 def ingest(
     path: Path,
     collection: str = COLLECTION,
@@ -70,7 +110,11 @@ def ingest(
     By default the collection is recreated. With append=True the chunks are added to
     what is already there (the collection is created if missing).
     """
-    text = load_text(path, ocr_fallback)
+    return ingest_text(load_text(path, ocr_fallback), collection, append)
+
+
+def ingest_text(text: str, collection: str = COLLECTION, append: bool = False) -> int:
+    """Chunk, embed and store already-loaded text. Returns the chunk count."""
     chunks = chunk_markdown(text)
     vectors = list(get_model().embed(chunks))
 
