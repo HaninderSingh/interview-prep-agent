@@ -1,4 +1,5 @@
 import atexit
+import uuid
 from pathlib import Path
 
 from fastembed import TextEmbedding
@@ -51,25 +52,35 @@ def load_text(path: Path) -> str:
     return text
 
 
-def ingest(path: Path, collection: str = COLLECTION) -> int:
-    """Read a file, chunk it, embed the chunks, and store them. Returns the chunk count."""
+def ingest(path: Path, collection: str = COLLECTION, append: bool = False) -> int:
+    """Read a file, chunk it, embed the chunks, and store them. Returns the chunk count.
+
+    By default the collection is recreated. With append=True the chunks are added to
+    what is already there (the collection is created if missing).
+    """
     text = load_text(path)
     chunks = chunk_markdown(text)
     vectors = list(get_model().embed(chunks))
 
-    if get_client().collection_exists(collection):
-        get_client().delete_collection(collection)
+    client = get_client()
+    exists = client.collection_exists(collection)
+    if exists and not append:
+        client.delete_collection(collection)
+        exists = False
+    if not exists:
+        client.create_collection(
+            collection_name=collection,
+            vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
+        )
 
-    get_client().create_collection(
-        collection_name=collection,
-        vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
-    )
-
+    # Random IDs: no offset arithmetic, so appends can never overwrite earlier points.
     points = [
-        PointStruct(id=i, vector=vector.tolist(), payload={"text": chunk})
-        for i, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True))
+        PointStruct(
+            id=str(uuid.uuid4()), vector=vector.tolist(), payload={"text": chunk}
+        )
+        for chunk, vector in zip(chunks, vectors, strict=True)
     ]
-    get_client().upsert(collection_name=collection, points=points)
+    client.upsert(collection_name=collection, points=points)
 
     return len(chunks)
 

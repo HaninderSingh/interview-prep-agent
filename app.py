@@ -26,7 +26,7 @@ def get_graph() -> CompiledStateGraph:
 
 
 def session_collection() -> str:
-    """One Qdrant collection per browser session; ingest() recreates its collection."""
+    """One Qdrant collection per browser session; ingest() recreates it unless append=True."""
     ctx = get_script_run_ctx()
     if "collection" not in st.session_state:
         sid = ctx.session_id if ctx else uuid.uuid4().hex
@@ -44,61 +44,111 @@ def config() -> RunnableConfig:
     return {"configurable": {"thread_id": st.session_state.thread_id}}
 
 
-def start(notes: Any, jd: Any, role: str, topic: str) -> None:
-    collection = session_collection()
-    path = write_temp(notes.getvalue(), Path(notes.name).suffix)
+def ingest_notes(files: list[Any], collection: str) -> tuple[int, list[str]]:
+    """Ingest each file into one collection. Returns (total chunks, error messages)."""
+    total, errors = 0, []
+    ingested_any = False
+    for f in files:
+        path = write_temp(f.getvalue(), Path(f.name).suffix)
+        try:
+            # The first good file replaces any stale collection; the rest append.
+            total += ingest(path, collection, append=ingested_any)
+            ingested_any = True
+        except EmptyExtractionError:
+            errors.append(
+                f"{f.name} has no extractable text. It may be a scan; "
+                "try a text-based PDF or paste the content into a .md or .txt file."
+            )
+        finally:
+            path.unlink(missing_ok=True)
+    return total, errors
+
+
+def jd_text_from(jd_file: Any, jd_pasted: str) -> str:
+    """Pasted text wins over an uploaded file."""
+    if jd_pasted.strip():
+        return jd_pasted
+    if jd_file is None:
+        return ""
+    path = write_temp(jd_file.getvalue(), Path(jd_file.name).suffix)
     try:
-        ingest(path, collection)
+        return load_text(path)
     finally:
         path.unlink(missing_ok=True)
 
-    if jd is not None:
-        jd_path = write_temp(jd.getvalue(), Path(jd.name).suffix)
-        try:
-            jd_text = load_text(jd_path)
-        finally:
-            jd_path.unlink(missing_ok=True)
+
+def start(
+    notes: list[Any], jd_file: Any, jd_pasted: str, role: str, topic: str
+) -> bool:
+    """Returns False (after showing errors) if no notes file could be ingested."""
+    collection = session_collection()
+    total, errors = ingest_notes(notes, collection)
+    if total == 0:
+        for message in errors:
+            st.error(message)
+        return False
+
+    jd_text = jd_text_from(jd_file, jd_pasted)
+    if jd_text:
         spec = extract_job_spec(jd_text)
         role, topics = spec.role, spec.topics
     else:
         topics = [topic]
 
+    st.session_state.notes_report = (len(notes) - len(errors), total, errors)
     st.session_state.thread_id = uuid.uuid4().hex
     state = make_initial_state(st.session_state.thread_id, role, topics, collection)
     st.session_state.result = get_graph().invoke(state, config())
     st.session_state.stage = "interview"
     st.session_state.answer_n = 0
+    return True
 
 
 def setup_screen() -> None:
     st.title("Interview prep")
     notes = st.file_uploader(
-        "Your notes (markdown, text or PDF)", type=["md", "txt", "pdf"]
+        "Your notes (markdown, text or PDF)",
+        type=["md", "txt", "pdf"],
+        accept_multiple_files=True,
     )
-    jd = st.file_uploader("Job description (optional)", type=["md", "txt", "pdf"])
+    jd_file_col, jd_text_col = st.columns(2)
+    jd_file = jd_file_col.file_uploader(
+        "Job description (optional)", type=["md", "txt", "pdf"]
+    )
+    jd_pasted = jd_text_col.text_area("...or paste it here", height=150)
+    has_jd = jd_file is not None or bool(jd_pasted.strip())
+    if jd_file is not None and jd_pasted.strip():
+        st.caption("Both a file and pasted text were given; using the pasted text.")
     role = topic = ""
-    if jd is None:
+    if not has_jd:
         st.caption("No job description? Give a role and a single topic instead.")
         role = st.text_input("Role")
         topic = st.text_input("Topic")
 
     if st.button("Start", type="primary"):
-        if notes is None:
+        if not notes:
             st.error("Upload your notes first.")
-        elif jd is None and not (role.strip() and topic.strip()):
-            st.error("Upload a job description, or enter a role and a topic.")
+        elif not has_jd and not (role.strip() and topic.strip()):
+            st.error("Provide a job description, or enter a role and a topic.")
         else:
             try:
                 with st.spinner("Preparing your interview..."):
-                    start(notes, jd, role.strip(), topic.strip())
+                    started = start(
+                        notes, jd_file, jd_pasted, role.strip(), topic.strip()
+                    )
             except EmptyExtractionError as e:
-                st.error(str(e))
+                st.error(str(e))  # the JD file, not notes
             else:
-                st.rerun()
+                if started:
+                    st.rerun()
 
 
 def interview_screen() -> None:
     result = st.session_state.result
+    files_ok, chunks, errors = st.session_state.notes_report
+    for message in errors:
+        st.error(message)
+    st.caption(f"Ingested {chunks} chunks from {files_ok} notes file(s).")
     snapshot = get_graph().get_state(config()).values
     st.subheader(
         f"Topic {snapshot['topic_index'] + 1} of {len(snapshot['topics'])}: "
@@ -149,7 +199,7 @@ def report_screen() -> None:
             st.markdown(f"- {item}")
 
     if st.button("Start over"):
-        for key in ("stage", "result", "thread_id", "answer_n"):
+        for key in ("stage", "result", "thread_id", "answer_n", "notes_report"):
             st.session_state.pop(key, None)
         st.rerun()
 
